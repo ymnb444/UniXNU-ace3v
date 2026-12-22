@@ -1,35 +1,13 @@
-# uke proprietary firmware inputs. Format: path|sha256. Prefix a path with - for
+# ace3v proprietary firmware inputs (first-pass from Ace 3V /vendor/firmware; first line kept for format). Format: path|sha256. Prefix a path with - for
 # an optional file. Files land in .cache/firmware/ (scripts/extract-files.py).
 # No @fetch base: these come from the device partitions (/vendor/firmware and
 # /odm/firmware for the GPU triplet) or from the recorded build inputs; the GPU
 # triplet is also pinned by board.toml [gpu.firmware_pins] and seeded in CI from
 # the UKE_GPU_FIRMWARE_B64_* secrets.
-uke-gpu/gen71100_gmu.bin|435c7bac9a328b8a100df930b84b65b4d579e42be44785d0e60e3729291bb864
-uke-gpu/gen71100_sqe.fw|b6df660d109504dbea5a266910b037a33d893a11c6de52f524a5fd112008c401
-uke-gpu/gen71100_zap.mbn|1294992888e8c7c7fcd8a6d0a672cc666eff3c95e666ce5840db7e03edcc500d
-novatek/novatek_nt36532_o82_fw_csot.bin|a4f949fb89c7eaad9da85a5885cd2dcc1fffbf08bc1e7ffe9f0bb97c1769b310
-novatek/novatek_nt36532_o82_fw_tm.bin|12ce2693b965a35e3469984fd95afebb4c0a740ca908159b0a5e6bdad5968619
-# Xiaomi Pad 7 WN8030 RAM firmware, ODM /firmware/MCU_Upgrade.bin.
--nanosic/MCU_Upgrade.bin|b17fa938cf5613dfa550179d6fc40cfbaa831d534a16a22282e2904e845fa7c4
-# Xiaomi Pad 7 FS19xx speaker amplifier preset, ODM /firmware/fs19xx.fsm.
--uke-audio/fs19xx.fsm|f319e71d60ed19d539296665fa06cc07fbcf93bf82f773c787bed65289129e7b
+ace3v-gpu/gen71100_gmu.bin|435c7bac9a328b8a100df930b84b65b4d579e42be44785d0e60e3729291bb864
+ace3v-gpu/gen71100_sqe.fw|eee95622aa1e487e96de55469a65c5642ce9b8c724f9da768c79fe54df760eff
+ace3v-gpu/gen71100_zap.mbn|f93b73b97dfdf95834cacb9051d91b1fc4ec20343671eee7dfcde32707131037
+# TODO(ace3v): touch IC is Synaptics S3910 (syna_tcm), not Novatek NT36532.
+# Replace with the S3910 firmware pulled from the Ace 3V vendor partition.
 target-volumes/static-trustcache.bin|da88460e6e513438d5307e5c526f76497a74754476a24da29f239f0c90120fc2
--uke/uefiplat.cfg|-
-
-# WCN6750 WPSS: original read-only modem_a:/image/qca6750 split image.
-# Runtime reads it in place; local copies are for pin/parser verification.
-# BDF and calibration selection await WLFW target identity; all captured assets
-# and their sources are recorded in firmware/wcn6750/manifest.json.
-uke-wifi/qca6750/wpss.b00|2f0b37ad814da7e612bdd420c411a323367936efea2eea32f19c9b796244b0d4
-uke-wifi/qca6750/wpss.b01|3dd190536edda87cda85b69fcc7d03174e948daa3618ca5b9a5e902f4dd2d7d4
-uke-wifi/qca6750/wpss.b02|bcaff73b3436be65aa26cf06b5e5f3e4eef3b8b5a625cc78e9169e7c9b3f5dc0
-uke-wifi/qca6750/wpss.b03|b7a3b1f97ef810824c8660222d4deb8689de77ea809c6c9ed8d779ec48dfea1d
-uke-wifi/qca6750/wpss.b04|41870cea04a11339ed8e99324e33ff2119c8de23cb77d0ad3fc7b52de059f8c9
-uke-wifi/qca6750/wpss.b05|aae176b232881e8b9258e1844a9b946a4e4690b9bb5463b281cd1ba2b3ee1f14
-uke-wifi/qca6750/wpss.b06|2b9d868e0d776659f3741d9cce75f7239f4693596181657e420c5693979473a3
-uke-wifi/qca6750/wpss.b07|d7846f851ef64896a307db5b0e08249cfd9319f0769ec91988156d92833de9fa
-uke-wifi/qca6750/wpss.b08|0de7c47d174666be7f6a820951225ce0d50c97007aa186191e9ef25356efcb34
-uke-wifi/qca6750/wpss.b09|57464f648ec1a089770e642b7c35717bf9b925e65996ba5d7671e9c77321de13
-uke-wifi/qca6750/wpss.b10|26d0fc62bd7983c7c95c03079e751e8a3188a5965b7e0c4a101ad26331819a0c
-uke-wifi/qca6750/wpss.b12|a98cb542421e46381467903e86801a9e369a4434ab4a6adc975205f0225f58c7
-uke-wifi/qca6750/wpss.mdt|d33bc95fffe36c1f34b61426ef22b540c3c71a4b709f24495ae658348ea7e168
+-ace3v/uefiplat.cfg|-

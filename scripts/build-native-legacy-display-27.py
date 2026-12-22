@@ -793,13 +793,16 @@ video_device = Path(os.environ['UNIXNU_DEVICE'])
 with (video_device / 'board.toml').open('rb') as board_file:
     video_firmware_pin = tomllib.load(board_file)['video']['firmware']
 video_firmware = video_device / video_firmware_pin['path']
-require(video_firmware.is_file(), f'extract the Uke VPU firmware to {video_firmware}')
-require(video_firmware.stat().st_size == video_firmware_pin['bytes'] and sha(video_firmware) == video_firmware_pin['sha256'],
-        f'{video_firmware}: pinned firmware size or SHA-256 differs')
+# ace3v: the Uke VPU firmware is not available; keep the symbol with a zero stub.
+ace3v_stub_video = not video_firmware.is_file()
+if not ace3v_stub_video:
+    require(video_firmware.stat().st_size == video_firmware_pin['bytes'] and sha(video_firmware) == video_firmware_pin['sha256'],
+            f'{video_firmware}: pinned firmware size or SHA-256 differs')
 video_asm = iris_out / 'video-firmware.S'
+video_body = '.zero 16\n' if ace3v_stub_video else f'.incbin {json.dumps(str(video_firmware))}\n'
 video_asm.write_text('.section __UNIXNU_RO,__firmware\n.p2align 4\n'
                      '.globl _uke_video_firmware, _uke_video_firmware_size\n_uke_video_firmware:\n'
-                     f'.incbin {json.dumps(str(video_firmware))}\n'
+                     + video_body +
                      '_uke_video_firmware_size:\n.long . - _uke_video_firmware\n')
 video_object = iris_out / 'video-firmware.o'
 run(['xcrun', 'clang', '-target', TRIPLE, '-isysroot', sdk, '-c', video_asm, '-o', video_object])

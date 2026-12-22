@@ -1,4 +1,5 @@
-# Board description of the Xiaomi Pad 7 (uke, SM7675), read by the unixnu build driver.
+# Board description of the OnePlus Ace 3V (PJF110, SM7675), read by the unixnu build driver.
+# Adapted from UniXNU-uke main; board-specific values come from the Ace 3V probes (docs/HARDWARE.md).
 schema_version = 2
 
 # Uke prepares signed runtime assets explicitly, reusing its preserved Data seed.
@@ -12,11 +13,11 @@ FORCE_SOFTWARE_RENDERER = "0"
 CI_ENABLE_METAL_GPU = "0"
 
 [board]
-name = "uke"
+name = "ace3v"
 soc = "SM7675"
 soc_source = "sm7675"
 os_profile = "ipados-27.0.1-24A446"
-description = "Xiaomi Pad 7"
+description = "OnePlus Ace 3V (PJF110)"
 kit = "uke"                      # the package/ of this repository appears as kits/uke in the build tree
 
 # iPadOS 27 GPU integration: the shared platform, kernel and
@@ -38,8 +39,8 @@ include = [
 # The raw image for the userdata partition: the OS and SystemOS disk images of the IPSW behind a manifest.
 # first_lba and last_lba are the GPT entry "userdata" of LUN 0, read from the tablet.
 [userdata]
-first_lba = 0x2d3000
-last_lba = 0x3b147fa
+first_lba = 0x3d82ec
+last_lba = 0x3a773fa
 lba_bytes = 4096
 # ShengUfs requires distinct OS and SystemOS windows; both are present in 24A446.
 # Raw hash tables only: --object OS.vroot=<OS>/manifest.bin:544 and SystemOS.vroot=<SystemOS>/manifest.bin:544.
@@ -50,7 +51,7 @@ windows = [
 ]
 
 [kernel]
-defconfig = "uke_ipados27_defconfig"
+defconfig = "ace3v_ipados27_defconfig"
 # The four-layer series of the resolver: shared arch patches, the SoC platform
 # patches, the OS patches and the board's own. The arm64e profile supplies the
 # shared arch series and the 24A446 profile the OS series; the SoC and device
@@ -185,11 +186,12 @@ roots = ["com.apple.AppleFSCompression.AppleFSCompressionTypeZlib", "com.apple.d
 extra_args = ["--fileset-reference", "refer/apple-fileset-reference/2f9eabe43241bb9b64d367151d79d660e81e3ec7fee8399c3f37a0f5ba3b5aa8.macho", "--allow-missing"]
 
 [firmware]
-config = "uke"                   # Resources/Configs/uke.toml in the Mu-Silicium checkout (--uefi)
-dsc = "Platforms/Xiaomi/ukePkg/uke.dsc"
-fd = "Build/ukePkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
-preflight = ["scripts/check-uke.py"]
-submodules = ["Common/Mu", "Common/Mu_OEM_Sample", "Silicium-ACPI", "Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl"]
+config = "ace3v"                 # Resources/Configs/ace3v.toml in uefi-ace3v
+# TODO(ace3v): adapt scripts/check-uke.py (Binaries/uke names) and re-enable preflight
+preflight = []
+dsc = "Platforms/Xiaomi/ace3vPkg/ace3v.dsc"
+fd = "Build/ace3vPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
+submodules = ["Common/Mu", "Common/Mu_OEM_Sample", "Silicium-ACPI", "Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl", "Binaries"]
 patches = ["Resources/MuPatches/Gic-Spurious.patch"]
 packages = [
   "{uefi}",
@@ -208,10 +210,10 @@ packages = [
 
 [firmware.defines]
 ENABLE_SECUREBOOT = "1"
-DEVICE_MODEL = "uke"
+DEVICE_MODEL = "ace3v"
 MEMORY_PROTECTION = "TRUE"
 SHIP_MODE = "FALSE"
-BUILDID_STRING = "uke-research"
+BUILDID_STRING = "ace3v-research"
 
 # The ramdisk of the boot image: a FAT volume with the UniXNU config, the kernel, its device tree and
 # the optional trust cache and Data seed. The loader (DarwinBoot) is part of the firmware volume.
@@ -221,7 +223,7 @@ ssc_assets_sha256 = "1fe58a80520058b567bc6cc8dfb03169bbad270f8f95b5ff0283588f98e
 # Exact original 24A446 StaticTrustCache + SystemTrustCache modules.
 # Original modules remain byte-for-byte; the historical 21H461 owner bundle is not an input here.
 trust_cache_sha256 = ["dc655bcb2ddfaea214f9ec83659b3fc8d8b658bafac2b5a004fb4179a25c89bf"]
-volume = "UKEESP"
+volume = "ACE3VESP"
 # The 24A446 fileset kernel is ~91 MiB; the stock vendor_boot partition is 96 MiB, so the FAT volume
 # sits near the ceiling (payload + DTB + table must stay under it).
 size_mib = 160
@@ -230,7 +232,7 @@ compression = "uefi"
 # multiple boot inputs. The old 65,536-cluster truncation explanation was withdrawn after the
 # ABL initrd/DXE heap overlap review; see docs/status/initrd-lifetime-review-2026-11-02.md.
 loader = "firmware"
-title = "uke first boot: source 4K XNU to console"
+title = "ace3v first boot: source 4K XNU to console"
 dram_size = "0x80000000"             # Low 2 GiB DRAM aperture (0x80000000-0x100000000); high banks use dynamic window
 dram_base = "0x80000000"             # Low DRAM base 0x80000000; the ADT writes /chosen/dram-base
 skip_setup_tool = "scripts/seed-data-skip-setup.py"   # used by --skip-setup
@@ -407,27 +409,8 @@ kernel_offset  = 0x00008000
 tags_offset    = 0x01e00000
 pagesize       = 4096
 
-[[bootimg.dtb_node]]
-path = "/reserved-memory/splash_region"
-props = [
-  { name = "label", type = "s", value = "cont_splash_region" },
-  { name = "reg", type = "x", value = ["0x0", "0xe3940000", "0x0", "0x2b00000"] },
-]
-
-# The boot image has no ramdisk. The payload is the vendor_boot vendor ramdisk,
-# which the ABL loads at 0x1000000; UkeBootMemoryDxe publishes this range as
-# the FAT volume the boot manager scans.
-[[bootimg.dtb_node]]
-path = "/chosen"
-props = [
-  { name = "linux,initrd-start", type = "x", value = ["0x1000000"] },
-  # The 24A446 payload is 94 MiB (0x5E00000) at 0x1000000; UkeBootMemoryDxe publishes this range as the
-  # FAT volume, so the end must cover it (the 17-line image said 0x6000000 for an 80 MiB payload).
-  { name = "linux,initrd-end", type = "x", value = ["0xe000000"] },
-]
-
 [device_tree]
-source = "device:dts/uke.dts"
+source = "device:dts/ace3v.dts"
 include_dirs = ["soc:dts"]
 
 # Board ADT overrides on top of the OS profile identity (the make-uke-adt.py

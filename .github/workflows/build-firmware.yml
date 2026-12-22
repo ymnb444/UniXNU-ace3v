@@ -1,0 +1,98 @@
+name: build-ace3v-firmware
+
+# Builds the Mu-Silicium UEFI firmware volume for the OnePlus Ace 3V (SM7675):
+#   UniXNU main + UniXNU-ace3v (this device repo) + ymnb444/uefi-ace3v
+# Output artifact: uefi-ace3v/Build/ace3vPkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd
+# Firmware only: the XNU kernel / payload / userdata builds are separate jobs.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'board.toml'
+      - 'configs/**'
+      - '.github/workflows/build-firmware.yml'
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout UniXNU-ace3v (device)
+        uses: actions/checkout@v4
+        with:
+          path: device
+
+      - name: Checkout UniXNU
+        uses: actions/checkout@v4
+        with:
+          repository: Allenwdk/UniXNU
+          ref: main
+          path: UniXNU
+          submodules: recursive
+
+      - name: Checkout uefi-ace3v
+        uses: actions/checkout@v4
+        with:
+          repository: ymnb444/uefi-ace3v
+          path: uefi-ace3v
+          submodules: recursive
+
+      - name: Install build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang lld llvm bison flex nasm uuid-dev \
+            python3 python3-pip python3-venv git curl xz-utils \
+            device-tree-compiler mtools
+          python3 -m pip install --break-system-packages -r uefi-ace3v/pip-requirements.txt
+
+      - name: Make sure LLVM COFF tools are on PATH
+        run: |
+          for t in clang lld-link llvm-lib llvm-rc llvm-nm llvm-objcopy llvm-as llvm-objdump llvm-readobj llvm-strip llvm-ar; do
+            if ! command -v "$t" >/dev/null 2>&1; then
+              for cand in /usr/bin/${t}-* /usr/lib/llvm-*/bin/${t}; do
+                if [ -x "$cand" ]; then ln -sf "$cand" "/usr/local/bin/$t"; echo "linked $t -> $cand"; break; fi
+              done
+            fi
+          done
+          for t in clang lld-link llvm-lib llvm-nm llvm-rc llvm-objcopy llvm-as; do command -v "$t" || { echo "missing $t"; exit 1; }; done
+
+      - name: Resolve device + fetch sources + assemble tree
+        working-directory: UniXNU
+        run: |
+          ./unixnu defconfig ace3v_ipados27_defconfig -D ../device
+          ./unixnu fetch -D ../device
+          ./unixnu tree -D ../device
+
+      - name: Build ace3v UEFI firmware (DEBUG)
+        working-directory: UniXNU
+        run: ./unixnu build firmware -D ../device --uefi ../uefi-ace3v -j 4
+
+      - name: Collect firmware artifacts
+        run: |
+          mkdir -p artifacts
+          cp uefi-ace3v/Build/ace3vPkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd artifacts/ || true
+          ls -l artifacts || true
+
+      - name: Pack M1 boot image (stock Ace 3V DTB, empty ramdisk)
+        working-directory: UniXNU
+        run: |
+          ./unixnu bootimg -D ../device --uefi ../uefi-ace3v \
+            --fd ../artifacts/SILICIUM_UEFI.fd \
+            --dtb ../uefi-ace3v/Resources/DTBs/ace3v.dtb \
+            --ramdisk none \
+            -o ../artifacts/boot_ace3v_m1.img -j 4
+
+      - name: Checksums
+        run: |
+          ls -l artifacts
+          sha256sum artifacts/* | tee artifacts/SHA256SUMS.txt
+
+      - name: Upload firmware + M1 boot image
+        uses: actions/upload-artifact@v4
+        with:
+          name: ace3v-m1
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
