@@ -234,8 +234,8 @@ compression = "uefi"
 # ABL initrd/DXE heap overlap review; see docs/status/initrd-lifetime-review-2026-11-02.md.
 loader = "firmware"
 title = "ace3v first boot: source 4K XNU to console"
-dram_size = "0x80000000"             # Low 2 GiB DRAM aperture (0x80000000-0x100000000); high banks use dynamic window
-dram_base = "0x80000000"             # Low DRAM base 0x80000000; the ADT writes /chosen/dram-base
+dram_size = "0x240000000"            # ace3v.dts memory@8c0000000: 9 GiB contiguous range (0x8C0000000..0xB00000000)
+dram_base = "0x8C0000000"            # high DRAM window base; the ADT writes /chosen/dram-base
 skip_setup_tool = "scripts/seed-data-skip-setup.py"   # used by --skip-setup
 # On: the panic screen draws a panic that happens before the video console exists. Every panic before
 # this was invisible on uke (no UART); the screen costs one text cave in the kernel image.
