@@ -36,6 +36,12 @@ def pack(root, manifest):
 
 def generate(device, output):
     manifest=json.loads((device/'package/KeyboardAuthFirmware.json').read_text())
+    if not (device/'.cache/firmware/devauth/devauth.mdt').is_file():
+        raw,mdt=bytes(16),0
+        output.write_text('#include <stdint.h>\n'+f'const uint32_t uke_devauth_mdt_size={mdt};\n'+
+                          f'const uint32_t uke_devauth_image_size={len(raw)};\n'+
+                          'const uint8_t uke_devauth_image[] __attribute__((section("__DATA_CONST,__const")))={'+','.join(map(str,raw))+'};\n')
+        return dict(bytes=len(raw),mdt_bytes=mdt,sha256=hashlib.sha256(raw).hexdigest(),files=manifest['files'],stub=True)
     raw,mdt=pack(device/'.cache/firmware/devauth',manifest)
     output.write_text('#include <stdint.h>\n'+f'const uint32_t uke_devauth_mdt_size={mdt};\n'+
                       f'const uint32_t uke_devauth_image_size={len(raw)};\n'+
