@@ -395,7 +395,7 @@ owned_memory_outside_ranges = 64   # Loader supplies final-map conventional DRAM
 owned_memory_outside_reserved = ["0xd0000000:0x10000"]
 owned_memory_size = "0x180000000"   # Fallback contiguous window floor before dynamic high window expansion.
 cpu_regs = "0,0x100,0x200,0x300,0x400,0x500,0x600,0x700"
-packed_data_ramdisk = true
+packed_data_ramdisk = false              # compression=none keeps the Data seed raw; ADT must map RAMDisk, not PackedRAMDisk
 persistent_data = true               # sheng-data-persist keeps Data writes, so Data is not ephemeral storage
 ipad_identity = true
 unique_chip_id = "required"          # the platform seed is not stored in any repository
