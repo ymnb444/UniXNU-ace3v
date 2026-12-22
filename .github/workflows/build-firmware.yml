@@ -75,6 +75,15 @@ jobs:
           cp uefi-ace3v/Build/ace3vPkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd artifacts/ || true
           ls -l artifacts || true
 
+      - name: Build BootShim (FD base 0xa7100000, size 0x300000)
+        run: |
+          clang --target=aarch64-none-elf -c \
+            -DFD_BASE=0xa7100000 -DFD_SIZE=0x300000 -DREQUIRES_KERNEL_HEADER=1 \
+            uefi-ace3v/BootShim/BootShim.S -o artifacts/shim.o
+          llvm-objcopy -O binary artifacts/shim.o artifacts/shim.bin
+          llvm-nm -n artifacts/shim.o | tee artifacts/shim.syms
+          ls -l artifacts/shim.bin
+
       - name: Pack M1 boot image (stock Ace 3V DTB, empty ramdisk)
         working-directory: UniXNU
         run: |
