@@ -1,0 +1,60 @@
+diff --git a/config/Libkern.exports b/config/Libkern.exports
+index b47d389..b6155ea 100644
+--- a/config/Libkern.exports
++++ b/config/Libkern.exports
+@@ -2,6 +2,10 @@ _img4_interface_register
+ _image4_dlxk_link
+ _image4_dlxk_get
+ _image4_v2_interface_register
++_image4_v2_load_diavlo_root_ca
++_image4_v2_load_local_policy
++_image4_v2_roll_nonce
++_image4_v2_set_nonce_digest
+ _inet_ntop
+ _inflate
+ _inflateEnd
+diff --git a/libkern/image4/image4_v2.c b/libkern/image4/image4_v2.c
+index 5cf8959..d8a2a01 100644
+--- a/libkern/image4/image4_v2.c
++++ b/libkern/image4/image4_v2.c
+@@ -21,3 +21,40 @@ image4_v2_interface_register(const void *interface)
+ 	}
+ 	_image4_v2_interface = interface;
+ }
++
++/*
++ * iOS 27 Image4 v2 KPI called by the prelinked AppleImage4 kext.
++ * This port has no TXM monitor; return success so the kext's
++ * Diavlo-root-CA and local-policy load paths do not panic/log failure.
++ */
++#define IMAGE4_V2_INVALID 3
++
++int
++image4_v2_set_nonce_digest(__unused const void *domain, __unused const void *digest, __unused size_t length)
++{
++	return 0;
++}
++
++int
++image4_v2_roll_nonce(__unused const void *domain)
++{
++	return 0;
++}
++
++int
++image4_v2_load_diavlo_root_ca(const void *a, size_t a_length, const void *b, size_t b_length)
++{
++	if (a == NULL || a_length == 0 || b == NULL || b_length == 0) {
++		return IMAGE4_V2_INVALID;
++	}
++	return 0;
++}
++
++int
++image4_v2_load_local_policy(const void *policy, size_t length)
++{
++	if (policy == NULL || length == 0) {
++		return IMAGE4_V2_INVALID;
++	}
++	return 0;
++}

@@ -204,3 +204,6 @@ uke-zone-map-va-budget.patch
 uke-gpu-cache-bindfs-devvp.patch
 uke-gpu-system-shader-cache.patch
 uke-gpu-private-pool-reservation.patch
+
+# iOS 27 libImage4_V2 KPI (AppleImage4 kext -> kernel monitor wrappers).
+uke-image4-v2-stubs.patch
