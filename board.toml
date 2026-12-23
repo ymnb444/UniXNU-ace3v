@@ -86,7 +86,7 @@ archives = [
   "build-native-legacy-display-27.py",
   # Match the stripped Apple kernel against the RELEASE/LTO symbol-bearing comparison kernel
   # (built here from the same patched XNU source; upstream pinned an Apple-clang artifact).
-  "build-fileset-release-reference.py --tree .",
+  "build-fileset-release-reference.py --tree . --lto",
 ]
 
 [kernel.embedded_components]
