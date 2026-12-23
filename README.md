@@ -23,7 +23,8 @@ SoC 共享层 `UniXNU-sm7675-common`、GPU 配置、驱动组件选择沿用 uke
 - **根因定位**：M25 payload 中 `/chosen/memory-map/RootPolicies` 占位和 `/chosen` 身份/域均正确，`VROOTB01` 内两份 544 B 签名头 RSA 签名有效；但 `OwnerBootIdentity.h` 仍固定旧 header SHA-256，与恢复后的 24A446 策略头不一致。
 - **M26 修复**：更新 `OwnerBootIdentity.h` 两个 signed-header SHA-256 pin；给 `SourceRootPolicies.cpp` 增加失败步骤码 `step/a/b`，`SourceStorage.cpp` 的 panic 直接打印具体失败分支（不再只显示笼统错误）。保留全部验签，不取消安全检查。
 - **M26 构建**：CI run `51456205863` 成功，`missing: {}`、`stubbed: {}`；镜像 `m26/boot_ace3v_m26.img`，31,543,296 B，SHA-256 `dc7e019718e3df413578ccab0f63aa239b4a2d1cec3d83964803fbc77da8276a`；CDN 短链 `https://aka.doubaocdn.com/s/r0lDlx4GFu`。
-- **下一步**：Windows `fastboot boot` M26。若 root policy 通过，将进入 APFS 加载与 UFS root 初始化；若仍 panic，照片中的 `root policy failed step=... a=... b=...` 会直接指出失败分支。
+- **M26 真机结果（2026-12-24）**：`fastboot boot` 成功通过 root policy 校验，并加载 APFS、注册 UFS/RAM、完成 SoftwareAES/Image4 依赖及 UFS GPT 解析；停在 `NativeUfs::startRoot()` 的 root step 3：`SourceStorage: UFS start failed (root step 3: root manifest rejected)`。原因是 `userdata` 首块仍是原 ColorOS 数据、没有 `SHNGROOT` 根镜像 manifest（`manifestStatus != 0`），不是内核 prelink/root policy 故障。
+- **下一步**：为 iPadOS root 准备独立分区/存储，保留原 ColorOS 与数据；任何 GPT/F2FS 写操作都需要再次明确授权，当前仍未写分区、未擦 `/userdata`。
 
 详细记录与构建证据见 [docs/PROGRESS.md](docs/PROGRESS.md)。
 

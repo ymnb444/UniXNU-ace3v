@@ -1990,3 +1990,21 @@ core `.gitmodules`/gitlinks及设备feeds现指向远端可获取的已验收依
 - 打包镜像 `m26/boot_ace3v_m26.img`：31,543,296 B，SHA-256 `dc7e019718e3df413578ccab0f63aa239b4a2d1cec3d83964803fbc77da8276a`；CDN 短链 `https://aka.doubaocdn.com/s/r0lDlx4GFu`。
 - M26 产物：`kernel.macho` SHA-256 `77e705355e84e99ebd17d4818e7764904009b364b63f745a18497833619e8c05`；`payload.img` SHA-256 `3c7e1f2ee53b08b7e4a34be9fd598ff3350faa04b8f3421e12349fcb3cf6f0eb`。
 - 真机测试下一步：Windows `fastboot boot` M26；预期越过 `SourceStorage.cpp:159` 的 root policy 检查，进入 APFS 加载/UFS 初始化；若仍 panic，照片中的 `step=... a=... b=...` 将直接指示失败分支。仍不写分区、不擦 `/userdata`。
+
+## 2026-12-24：M26 真机通过 root policy 校验，进入 UFS root step 3（userdata 无 SHNGROOT manifest）
+
+- 真机 `fastboot boot boot_ace3v_m26.img` 成功；用户提取的 panic 文本：
+  `SourceStorage: UFS start failed (root step 3: root manifest rejected) @SourceStorage.cpp:188`。
+- 这证明 M26 已通过 `native_source_root_policies_load()`（两份 544 B signed header 验签、header SHA-256 pin、identity/domain 绑定全部通过），并已顺序越过：
+  - `com.apple.filesystems.apfs` 加载；
+  - `ShengUfs` / `NativeRamBlock` 类注册；
+  - `IOPlatformExpertDevice` 匹配；
+  - `start_image4_dependencies()`（SoftwareAES KAT、defaults nub、AppleImage4 匹配）；
+  - `native_ufs_source_create()` 与 UFS host bring-up、GPT 解析（`native_ufs_root_step=2` 已通过）。
+- 当前停在 `NativeUfs::startRoot()` 的 `native_ufs_root_step = 3`：`findRootLayout()` 能读 GPT 并定位 `userdata` 分区，但该分区首块不是 `SHNGROOT` v1/v2 manifest（`manifestStatus != 0`，对应手机仍是原 ColorOS/F2FS 的 userdata 数据），所以按设计 soft-fail 并打印 `root manifest rejected`。这不是 root policy 或内核 prelink 问题。
+- 下一关键步骤：在设备上为 iPadOS root 准备独立存储/分区（Ace 3V 目标为保留原 ColorOS 与数据，不能直接覆盖 userdata）。需要另行明确授权后才能进行任何 GPT/F2FS 写操作；当前仍未写任何分区、未擦 `/userdata`。
+- 待确认方案：
+  1. 检查 Ace 3V 的 GPT 末尾是否存在未分配空间，若存在可直接创建 `unixnu` 分区；
+  2. 若无空闲空间，需用 TWRP/恢复环境对 userdata F2FS 做离线 shrink（参考 `UniXNU/docs/porting/dual-system-partition.md`），再创建 `unixnu`；
+  3. 为 `unixnu` 准备并写入包含 OS/SystemOS 窗口和 OS.vroot/SystemOS.vroot 的 SHNGROOT 根镜像。
+- 证据：用户文本（无照片）：`rceStorage: UFS start failed (root step 3: root manifest rejecueSourceStorage,cpp:188`，BT 行 `0xfffffff00b70e91c ...`；镜像 `m26/boot_ace3v_m26.img` SHA-256 `dc7e0197...8276a`。
