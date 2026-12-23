@@ -1951,3 +1951,34 @@ core `.gitmodules`/gitlinks及设备feeds现指向远端可获取的已验收依
 13区台账和resolver状态通过；本轮不重建/不刷机，不把文档pin提交当成新二进制。修复后长时间并发、精确帧耗时和跨冷启动缓存仍待独立量测。
 证据 `uke-port/fixes/2026-11-03-gpu-main-publish/publish-result.json`、`publish.log`、`publication-checks.json`，验收证据release/user-observation-success.json。
 本表记录首次发布快照；设备仓随后仅补写这份发布台账，仍按普通快进推送。
+
+
+## 2026-12-24：M25 实机越过 prelink 屏障，定位 root policy 签名头 pin 不一致（M26 修复中）
+
+### M25 构建与真机结果
+
+- GitHub Actions run `51441350808`（`UniXNU-ci`，commit `0f84934`）成功；M25 产物 `prelink.log` 末尾为 `unresolved closure references: 0; stubbed functions: 0`，`missing-symbols.json` 为空。
+- 打包镜像 `boot_ace3v_m25.img`，31,547,392 B，SHA-256 `b11d30c7c0a75c7f568f8cb8f7ce4076a59a74e87a856c38fc6d201350606cb3`；经 Windows `fastboot boot` 实测启动。
+- 真机不再停在 M24 的 `IOUSBMassStorageDriver` DA/PAC failure，而是显示早期内核 panic：`...SourceStorage: root policy handoff or authentication failed @SourceStorage.cpp:159`，黑屏左上白字，随后自动重启回 Android。
+- 这说明 `IOStorageFamily` 已加载、`IOBlockStorageDevice` 布局校验通过；当前卡点是自研 `SourceStorage` 在启动 UFS/APFS 前调用 `native_source_root_policies_load()` 返回 false，并非缺少函数或旧的 PAC 报错。
+
+### M25 payload 静态核对
+
+直接从 M25 `payload.img` FAT 中取出 `kernel.macho.vroot`（1152 B）与 `kernel.macho.adt`（20516 B）核对：
+
+- `kernel.macho.vroot`：`VROOTB01`、version=1、count=2、total=1152；两份 544 B 签名头的 SHA-256 分别为
+  - OS：`08d6f4bbe5b654a22c8049e504ae209e1dfdfc7d2759e7b0d3df20bcf46d0337`
+  - SystemOS：`eaceeb994322f7d34c1a558ca4d5f6b451f8d22e076504d8c9f33822571aab94`
+- `/chosen/memory-map` 中存在 16 B 的 `RootPolicies` 占位；`/chosen/boot-manifest-hash` 为 48 B 的 `148316f0bb4484b19cda323503ffcb454fcc96d089087cd1f140725337c7cb8c435b86e560c193df76821ca121e262e9`；`/chosen/owner-boot-manifest-domain` 为 29 B 的 `VerifiedRoot.OwnerBootSet.v1\0`，均与 board.toml 配置一致。
+- 用 `trusted-key.bin` 内 RSA-3072 公钥核对两份 544 B 签名头的 PKCS#1 v1.5 SHA-256 签名通过（签名本身有效）。
+- 但 `package/OwnerBootIdentity.h` 中 `owner_policy_header_sha256[2]` 仍固定为旧值 `8606e771…` / `332bccb9…`，与 `scripts/policies/ipados-27.0.1-24A446/{OS,SystemOS}/manifest.header.bin`（也是 `build-sheng-source-storage.py` 写进 `root-policies.bin` 的两份头）不一致。按当前代码，`native_source_root_policies_load()` 在第二步逐份比对时会于 `i=0` 的 header SHA-256 检查失败（诊断步骤 61），与实机 `SourceStorage.cpp:159` 相符。
+- 该问题来自 M22 恢复的验证过的 root policy 输入与从 Uke 同步的 `OwnerBootIdentity.h` 未同步更新；不取消验签：签名头仍由编译进内核的 owner anchor 验证，且两份头均对应 board profile 记录的 OS/SystemOS 镜像 SHA-256 与卷 UUID。
+
+### M26 修复
+
+- `package/OwnerBootIdentity.h`：把 `owner_policy_header_sha256[2]` 更新为上述两份已签名、已核对镜像记录的 544 B header SHA-256；`owner_boot_set_hash`、domain 与 board chosen 保持不变。
+- `package/SourceRootPolicies.cpp`：保留原有所有校验与失败返回，增加 `native_source_root_policy_failure_step/a/b` 诊断变量，把每类失败编码为短数字；覆盖 `/chosen` 缺失、指针/长度、VROOTB01 头、签名头验证、header pin、identity/domain 等分支。
+- `package/SourceStorage.cpp`：panic 改为 `SourceStorage: root policy failed step=%u a=0x%llx b=0x%llx`，真机照片即可直接显示具体失败分支，不再只显示笼统消息。
+- 下一步：重新触发 `UniXNU-ci` M26 Linux 构建，打包 `boot_ace3v_m26.img` 后用 `fastboot boot` 验证；若 root policy 通过，将首次进入 APFS 加载与 UFS root 初始化，若否则根据 step 编码继续修。
+
+证据：M25 产物目录 `/home/user/Doubao/chats/38460591262551810/ace3v/m25/`；payload 静态提取分析在 `/tmp/m25_vroot.bin`、`/tmp/m25_adt.bin`；实机 panic 照片为 `ac0bf6590fde0931d49674d842dc283e.jpg`。

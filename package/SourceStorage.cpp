@@ -20,6 +20,9 @@ extern "C" void source_storage_ufs_init(void) __asm__("__GLOBAL__sub_I_NativeUfs
 extern "C" void source_storage_ram_init(void) __asm__("__GLOBAL__sub_I_NativeRamBlock.cpp");
 extern "C" IOService *native_ufs_source_create(void);
 extern "C" bool native_source_root_policies_load(void);
+extern "C" volatile uint32_t native_source_root_policy_failure_step;
+extern "C" volatile uint64_t native_source_root_policy_failure_a;
+extern "C" volatile uint64_t native_source_root_policy_failure_b;
 extern "C" void boot_reset_install_platform(void);
 // NativeUfs records how far root start got and the last soft-failure reason.
 extern "C" volatile uint32_t native_ufs_root_step;
@@ -156,7 +159,10 @@ extern "C" void native_source_storage_start(void)
     // Authenticate policies before registering hardware-facing classes. The
     // firmware hands off the envelope; the trusted anchor is compiled in.
     if (!native_source_root_policies_load())
-        panic("SourceStorage: root policy handoff or authentication failed");
+        panic("SourceStorage: root policy failed step=%u a=0x%llx b=0x%llx",
+              native_source_root_policy_failure_step,
+              native_source_root_policy_failure_a,
+              native_source_root_policy_failure_b);
     status = OSKextLoadKextWithIdentifier("com.apple.filesystems.apfs");
     if (status != kOSReturnSuccess)
         panic("SourceStorage: APFS load failed %x", status);
