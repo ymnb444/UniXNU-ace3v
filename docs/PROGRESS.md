@@ -1982,3 +1982,11 @@ core `.gitmodules`/gitlinks及设备feeds现指向远端可获取的已验收依
 - 下一步：重新触发 `UniXNU-ci` M26 Linux 构建，打包 `boot_ace3v_m26.img` 后用 `fastboot boot` 验证；若 root policy 通过，将首次进入 APFS 加载与 UFS root 初始化，若否则根据 step 编码继续修。
 
 证据：M25 产物目录 `/home/user/Doubao/chats/38460591262551810/ace3v/m25/`；payload 静态提取分析在 `/tmp/m25_vroot.bin`、`/tmp/m25_adt.bin`；实机 panic 照片为 `ac0bf6590fde0931d49674d842dc283e.jpg`。
+
+### M26 构建完成（待真机 fastboot boot）
+
+- GitHub Actions run `51456205863`（run_number 24，device main `dc10c4b`）completed success；artifact `17715985776`（`ace3v-kernel-linux`，73,623,959 B）。
+- 构建门禁：`prelink.log` 末尾 `unresolved closure references: 0; stubbed functions: 0`；`kernel.json` 中 `mapping_complete: true`、`missing: {}`、`stubbed: {}`。
+- 打包镜像 `m26/boot_ace3v_m26.img`：31,543,296 B，SHA-256 `dc7e019718e3df413578ccab0f63aa239b4a2d1cec3d83964803fbc77da8276a`；CDN 短链 `https://aka.doubaocdn.com/s/r0lDlx4GFu`。
+- M26 产物：`kernel.macho` SHA-256 `77e705355e84e99ebd17d4818e7764904009b364b63f745a18497833619e8c05`；`payload.img` SHA-256 `3c7e1f2ee53b08b7e4a34be9fd598ff3350faa04b8f3421e12349fcb3cf6f0eb`。
+- 真机测试下一步：Windows `fastboot boot` M26；预期越过 `SourceStorage.cpp:159` 的 root policy 检查，进入 APFS 加载/UFS 初始化；若仍 panic，照片中的 `step=... a=... b=...` 将直接指示失败分支。仍不写分区、不擦 `/userdata`。
