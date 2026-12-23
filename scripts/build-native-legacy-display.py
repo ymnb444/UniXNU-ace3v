@@ -240,7 +240,7 @@ while i<len(args):
     elif not value.startswith('-W'):cmd.append(value)
     i+=1
 cmd+=['-Wall','-Wextra','-Werror','-Wno-unused-parameter','-Wno-unnecessary-virtual-specifier','-Wno-c99-designator','-Wno-reorder-init-list',
-      '-Wno-deprecated-enum-enum-conversion','-Wno-unused-but-set-global','-Wno-missing-designated-field-initializers','-I',str(ROOT/'.cache/xnu-work/osfmk')]
+      '-Wno-deprecated-enum-enum-conversion','-Wno-unused-but-set-variable','-Wno-missing-designated-field-initializers','-I',str(ROOT/'.cache/xnu-work/osfmk')]
 (ROOT/'kits/uke-ci').mkdir(parents=True,exist_ok=True)
 cmd+=['-I',str(ROOT/'kits/uke-ci')]
 run(cmd,cwd=r['directory'])

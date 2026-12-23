@@ -267,7 +267,7 @@ int main() {
 unit = prefix + '#include <initializer_list>\n' + events + types + link_type + assertions + decoder + notifications + callbacks + power + power_get + scan_request + scan + auth + join + fixtures
 (out / 'test.cpp').write_text(unit)
 subprocess.run(['clang++', '-std=c++17', '-Wall', '-Wextra', '-Werror', '-O1', '-g',
-                '-Wno-unused-but-set-global',
+                '-Wno-unused-but-set-variable',
                 '-fsanitize=address,undefined', '-I', str(module / 'include'),
                 str(out / 'test.cpp'), '-o', str(out / 'test')], check=True)
 subprocess.run([str(out / 'test')], check=True)
