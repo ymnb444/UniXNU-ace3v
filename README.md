@@ -1,21 +1,33 @@
 # UniXNU-ace3v
 
-一加 Ace 3V（PJF110，SM7675）的 UniXNU format-2 设备仓（**开荒中 / 首版骨架**）。
+一加 Ace 3V（PJF110，SM7675）的 UniXNU format-2 设备仓（**iPadOS 27 移植中 / 双系统保留原 ColorOS 与数据**）。
 
 本仓由 `UniXNU-uke`（小米平板 7，同 SM7675 / Adreno 732）改编而来：
 SoC 共享层 `UniXNU-sm7675-common`、GPU 配置、驱动组件选择沿用 uke；
 板级实测值（CPU/内存/userdata LBA/GPU 固件哈希）见 [docs/HARDWARE.md](docs/HARDWARE.md)。
 
-## 当前状态（2026-12-21）
+## 当前状态（2026-12-24）
 
-- [x] 阶段 0：fastboot / `fastboot boot` 实测可用、解锁与槽位确认
+目标：通过 UniXNU 在 Ace 3V 上启动 iPadOS 27.0.1（24A446，arm64e），最终保留原 ColorOS 和数据实现双系统。当前**仍只做 `fastboot boot` 测试，不写设备分区、不擦 `/userdata`**。
+
+- [x] 阶段 0：`fastboot` / `fastboot boot` 实测可用、解锁与槽位确认
 - [x] 阶段 1：设备输入采集 + 关键分区备份（`device-info/20261221-201054/`）
-- [x] 阶段 2：首版设备仓库骨架（本仓，board.toml / dts / 固件哈希已填 Ace 3V 值）
-- [ ] 阶段 3：`uefi-ace3v`（Mu-Silicium 平台包）—— 待做
-- [ ] 阶段 4+：XNU / 驱动适配（UFS → 显示 → 触控 → GPU）
+- [x] 阶段 2：设备仓库骨架（`board.toml` / `dts` / GPU 固件哈希已填 Ace 3V 值）
+- [x] 阶段 3：`uefi-ace3v`（Mu-Silicium 平台包）+ M1 真机 UEFI 菜单
+- [x] 阶段 4：XNU + payload + prelink 适配（M2–M25，`unresolved closure references: 0; stubbed functions: 0`）
+- [ ] 阶段 5：root policy / APFS / UFS root / 用户态 / 显示 / 触控 / GPU / iOS 首开
 
-已知与 uke 的差异：触控为 Synaptics S3910（非 Novatek NT36532）；面板为
-AA553_P_7_A0001（非 O82）；GPU 固件哈希不同（已更新）；UEFI 平台包待新建。
+### 最新进度
+
+- **M25**（CI run `51441350808`，镜像 `boot_ace3v_m25.img`，SHA-256 `b11d30c7…606cb3`）：真机已经越过上一轮 `IOUSBMassStorageDriver` 的 PAC failure，进入自研 `SourceStorage`，停在 `SourceStorage.cpp:159` 的 root policy 校验失败。
+- **根因定位**：M25 payload 中 `/chosen/memory-map/RootPolicies` 占位和 `/chosen` 身份/域均正确，`VROOTB01` 内两份 544 B 签名头 RSA 签名有效；但 `OwnerBootIdentity.h` 仍固定旧 header SHA-256，与恢复后的 24A446 策略头不一致。
+- **M26 修复**：更新 `OwnerBootIdentity.h` 两个 signed-header SHA-256 pin；给 `SourceRootPolicies.cpp` 增加失败步骤码 `step/a/b`，`SourceStorage.cpp` 的 panic 直接打印具体失败分支（不再只显示笼统错误）。保留全部验签，不取消安全检查。
+- **M26 构建**：CI run `51456205863` 成功，`missing: {}`、`stubbed: {}`；镜像 `m26/boot_ace3v_m26.img`，31,543,296 B，SHA-256 `dc7e019718e3df413578ccab0f63aa239b4a2d1cec3d83964803fbc77da8276a`；CDN 短链 `https://aka.doubaocdn.com/s/r0lDlx4GFu`。
+- **下一步**：Windows `fastboot boot` M26。若 root policy 通过，将进入 APFS 加载与 UFS root 初始化；若仍 panic，照片中的 `root policy failed step=... a=... b=...` 会直接指出失败分支。
+
+详细记录与构建证据见 [docs/PROGRESS.md](docs/PROGRESS.md)。
+
+已知与 uke 的差异：触控为 Synaptics S3910（非 Novatek NT36532）；面板为 `AA553_P_7_A0001`（非 O82）；GPU 固件哈希不同（已更新）。
 
 ## 原始 uke 说明（保留）
 
