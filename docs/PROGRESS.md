@@ -2036,3 +2036,14 @@ core `.gitmodules`/gitlinks及设备feeds现指向远端可获取的已验收依
   1. iPhone 26 kernel prelink：现有 `UniXNU-ci` 的 `ace3v-kernel-linux.yml` 及 `fileset-24A446-symbols.json` 针对 24A446；需按 iPhone17,2 26.5.2 kernelcache（base `0xfffffff007004000`，slide `-0x1000000`）重新核对 23F84 fixtures/锚点并跑构建。
   2. 更新 `ace3v-kernel-linux.yml` 的 profile/fixture/trustcache/root-policy 输入，产出 iPhone26 `payload.img`。
   3. 真机 `fastboot boot` 验证内核通过 root policy 与 UFS root step 3；确认 root manifest 通过后，再按用户授权刷 `userdata` 的 SHNGROOT v2 镜像。
+
+## 2026-12-24：iOS 26.5.2 23F84 最小内核首次链接成功并生成 payload（未写手机）
+
+`UniXNU-ci` 工作流 `ace3v ios26 kernel build (linux)`（run `51511388253`，核心 commit `d9ef1bf`，设备仓库 commit `16efdc5`）**全部通过**；在修复 `native_source_storage_parent` 条件编译导出以及为 `UkeLastLog.c`/旧 GPU-trace 调用点补齐 55 个零值日志全局符号后，XNU 成功链接并完成 prelink。
+
+- 构建配置：`ace3v_ios26_defconfig`，iPhone17,2 iOS 26.5.2 23F84 profile，`early_security_init=0xfffffff008edda30`。
+- 内核：`kernel.macho` 87,949,312 B，SHA-256 `25c664a12c64f253b6771dfeb6b9542c5e0b4ae3b73de7bed72c734f7c2b4678`。
+- Prelink 后 inventory：`stub slots=0`，`resolved=0 ambiguous=0 unresolved=0`。
+- Payload：`payload.img` 167,772,160 B（160 MiB），SHA-256 `47cb24ef5dbabd5be912cd3569b814400d4946766dcb15fc0308b702279b7be4`；`payload_kernel_sha256=2e652ddea8358fb9f4f09b869a05e97280bebe61a5ec31c7c193d5f9fa32dc72`；`trust_cache_sha256=c3aa93786ea016d1884799588a6e269740d69f34cd4140cf6125a76967bc9911`。
+- CI artifact：`ace3v-kernel-linux`（artifact id `17739045209`，65,059,352 B zip，含 kernel/payload/logs）。
+- 仍未写入手机，原 ColorOS `userdata` 未动；下一步按用户确认刷 `userdata-root.img`（覆盖 userdata）并 `fastboot boot payload.img`。
