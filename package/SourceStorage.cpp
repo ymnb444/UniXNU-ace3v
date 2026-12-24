@@ -123,6 +123,8 @@ static void start_image4_dependencies(IOService *provider)
            defaultsPresent ? "present" : "published");
 }
 
+#endif  // NATIVE_IOS26_MINIMAL
+
 // Used only by the deferred source IOBlockStorageDevice metaclass constructor.
 // The C++ class name stays unchanged for compiler-authored arm64e discriminators.
 extern "C" const OSMetaClass *native_source_storage_parent(void)
@@ -130,8 +132,6 @@ extern "C" const OSMetaClass *native_source_storage_parent(void)
     if (!storageParent) panic("SourceStorage: metaclass initialized before original family");
     return storageParent;
 }
-
-#endif  // NATIVE_IOS26_MINIMAL
 
 // The Data seed the loader placed in /chosen/memory-map. Its disk starts after UFS, whose store window
 // keeps the changed pages of the seed when the board enables persistence.
