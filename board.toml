@@ -229,6 +229,7 @@ volume = "ACE3VESP"
 # sits near the ceiling (payload + DTB + table must stay under it).
 size_mib = 160
 compression = "none"                   # ace3v M2 uses fastboot boot (no 96 MiB vendor_boot limit); no TianoCompress needed
+split_kernel = true                    # DarwinBoot loads Payloads/kernel.macho.0[.1]; keep even <90 MiB kernels split
 # Historical FAT geometry/split workarounds are retained for this diagnostic to avoid changing
 # multiple boot inputs. The old 65,536-cluster truncation explanation was withdrawn after the
 # ABL initrd/DXE heap overlap review; see docs/status/initrd-lifetime-review-2026-11-02.md.
