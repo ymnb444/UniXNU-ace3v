@@ -43,8 +43,22 @@ stage = ROOT / 'kits/uke/UkeBootStages.cpp'
 compile_cpp(stage, OUT / 'UkeBootStages.o', ('-I', str(ROOT / 'scripts')))
 stub = OUT / 'ios26_sleep_stub.cpp'
 stub.write_text('''
+#include <stdint.h>
 extern "C" bool uke_platform_sleep_ready(void) { return false; }
 extern "C" void uke_sleep_probe(void) {}
+/* The full iPadOS 27 display/GPU/touch archive normally provides these. The iOS 26
+   first-boot kernel intentionally omits that 24A446-ABI-bound archive until its
+   original-class fixtures are regenerated for the iPhone 17,2 cache. */
+extern "C" {
+volatile uint32_t native_touch_irq_stats[4];
+volatile uint32_t native_touch_doze[4];
+void sheng_cpufreq_poll(void) {}
+unsigned sheng_cpufreq_snapshot(uint32_t *state_mhz, uint32_t *vote_mhz) { (void)state_mhz; (void)vote_mhz; return 0; }
+void uke_trace_worker_status(void) {}
+void uke_gpu_export_start(void) {}
+void uke_pencil_log_capture(void) {}
+int sheng_boot_watchdog_policy(void *process, uint64_t scratch) { (void)process; (void)scratch; return 0; }
+}
 ''')
 compile_cpp(stub, OUT / 'ios26_sleep_stub.o')
 archive = OUT / 'libIos26BootStubs.a'
