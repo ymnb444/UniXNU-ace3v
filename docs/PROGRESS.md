@@ -2022,7 +2022,7 @@ core `.gitmodules`/gitlinks及设备feeds现指向远端可获取的已验收依
   - OS `094-54688-107.dmg.aea` 解密后为裸 APFS 容器：`9,430,892,544 B`，SHA-256 `14b119c0d44826e080c9cd61f3f5cf9ff7449d990b1f5e0dfb4b93fc3a29d58b`，卷 `LuckF23F84.D94OS`，UUID `1A2E284A-0A7E-40A9-8F5D-35A1C1F44E9E`。
   - SystemOS `094-54806-109.dmg.aea` 解密后为裸 APFS 容器：`5,244,977,152 B`，SHA-256 `7e992fd0fde7339a45607b511f4c024641f71095c6730de0a1c9f47b3970df56`，卷 `LuckF23F84.D94SystemCryptex`，UUID `21AAD942-A60B-4026-B7B4-0A57205CC9A9`。
   - 上述 UUID/SHA 已写入 profile `[root]` 与 `[payload.adt] root_match_volume_uuid`。
-- **iPhone OS root policy（新 owner 密钥）**：用 `scripts/make-root-policy-27.py` 在 Linux 上生成并逐块验证，输出在 `scripts/policies/ios-26.5.2-23F84/{OS,SystemOS}/`（按仓库 `.gitignore` 不入库，构建时按需生成/携带）：
+- **iPhone OS root policy（新 owner 密钥）**：用 `scripts/make-root-policy-27.py` 在 Linux 上生成并逐块验证，输出在 `scripts/policies/ios-26.5.2-23F84/{OS,SystemOS}/`；544 B 签名头、`trusted-key.bin`、`verification.json` 已随仓库跟踪（构建用 header-only 输入），完整 `hashes.bin` 位于本地并可重建，完整 manifest 备份在本地 `build/ios26/*.manifest.full.bin`：
   - OS：`manifest.bin` 73,679,392 B（2,302,464 blocks），header-only 544 B 签名头 SHA-256 `b4adee5330df6a30610f88ea8408b2a90223a9c71fb4d8d13969b8f7ecbe00b1`。
   - SystemOS：`manifest.bin` 40,976,928 B（1,280,512 blocks），签名头 SHA-256 `49b9591d64105bdbd058be36dd3bf9a03c61b85bd544d7541d4bd55b6ab0bdae`。
   - 新 `owner_boot_set_hash`：`b6679bf77b38e6fec48947a8ba2615a1368cbc14f35fb9290aea3076a1fadd0a55b7958081104198212e8b6f6fcffb45`；`package/OwnerBootIdentity.h` 与 `board.toml [adt.chosen.bytes] boot-manifest-hash` 已同步；两处 544 B header SHA-256 pin 已同步。
