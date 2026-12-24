@@ -2047,3 +2047,16 @@ core `.gitmodules`/gitlinks及设备feeds现指向远端可获取的已验收依
 - Payload：`payload.img` 167,772,160 B（160 MiB），SHA-256 `47cb24ef5dbabd5be912cd3569b814400d4946766dcb15fc0308b702279b7be4`；`payload_kernel_sha256=2e652ddea8358fb9f4f09b869a05e97280bebe61a5ec31c7c193d5f9fa32dc72`；`trust_cache_sha256=c3aa93786ea016d1884799588a6e269740d69f34cd4140cf6125a76967bc9911`。
 - CI artifact：`ace3v-kernel-linux`（artifact id `17739045209`，65,059,352 B zip，含 kernel/payload/logs）。
 - 仍未写入手机，原 ColorOS `userdata` 未动；下一步按用户确认刷 `userdata-root.img`（覆盖 userdata）并 `fastboot boot payload.img`。
+
+## 2026-12-24：iOS 26 fileset 未解析目标 288→60，corecrypto stub 清零；等待真机下一轮启动
+
+- 首个 iOS26 真机 panic 定位为 corecrypto 调用 `PE_parse_boot_argn("fips_mode", ...)`；加入 reviewed anchor 后继续做批量符号对位。
+- 利用 CI 上传的 release reference 内核重建 original→reference pairing，发现参考内核 vtable/调用匹配的顺序与原始布局相反，导致 200 个可转移符号此前被 `anchor_reference_order` 丢弃；改为把 225 个函数 anchor 固化到 `UniXNU-ci/ci/ios26-reviewed-symbols.json`（含 200 个 reference-pairing 直接命名、24 个 callee/字符串/精确形状补充、PE anchor），工作流 Seed 步骤直接复制完整 fixture。
+- CI 两轮成功：
+  - run `51531033278`（commit `34e0892`，201 anchors）：stubbed owner-target pairs 233、唯一目标 88、slots 2284。
+  - run `51533773386`（commit `21dbc2a`，225 anchors）：**stubbed pairs 161、唯一目标 60、slots 1332，owners 35；corecrypto stubbed 0**。`com.apple.kernel` 映射函数 15,964/21,033。
+- 新镜像：
+  - kernel.macho SHA-256 `60b8aec415f1e6b4dbee04b9ca022af0646ff4953572835e128691fa6fcd343b`。
+  - payload.img 167,772,160 B（已拆分为 `kernel.macho.0/.1`），SHA-256 `0eb1b56e06f2b6bb130aa3edf1151c23364faa2356c8164f12fc8574bd080f67`。
+  - boot 镜像 `boot_ace3v_ios26_split3.img` 28,016,640 B，SHA-256 `abc5be8627e484624ba4ab3bfd468e0a99d917973d63dc0b71f3ed4838fe653e`，CDN `https://aka.doubaocdn.com/s/iKcvjyDmDZ`；已下载到 Windows `ios26\boot_ace3v_ios26_split3.img`。
+- 手机仍未写任何分区；当前停在旧 panic 屏，`fastboot devices`/`adb devices` 均为空。下一步需长按电源 10–15 秒强制重启并进入 fastboot，再 `fastboot boot boot_ace3v_ios26_split3.img` 验证是否越过 corecrypto 进入下一阶段；若仍 panic，记录新返回地址继续对位剩余 60 个唯一目标（以及 64 个 closure data 引用）。
