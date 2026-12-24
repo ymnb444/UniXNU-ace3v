@@ -40,7 +40,9 @@ extern "C" __attribute__((weak)) void boot_progress_poll(void) {}
 static const OSMetaClass *storageParent;
 static IOService *storageDriver;
 static bool attempted;
+#if !defined(NATIVE_IOS26_MINIMAL)
 static IOService *softwareAES;
+#endif
 
 // Qualify the original parent before registering the complete software provider.
 // The 24A446 builder checks every vtable PAC schema and its 0x120 instance extent.
