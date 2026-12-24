@@ -1,0 +1,32 @@
+{
+  "image_bytes": 9430892544,
+  "blocks_verified": 2302464,
+  "image_sha256": "14b119c0d44826e080c9cd61f3f5cf9ff7449d990b1f5e0dfb4b93fc3a29d58b",
+  "volume_uuid": "1A2E284A-0A7E-40A9-8F5D-35A1C1F44E9E",
+  "generation": 1,
+  "source_compressed_sha256": "14b119c0d44826e080c9cd61f3f5cf9ff7449d990b1f5e0dfb4b93fc3a29d58b",
+  "source_format": "UDIF",
+  "host_bus_protocol": "Disk Image (UDIF via udif.py)",
+  "host_media_writable": false,
+  "trusted_key_sha256": "1109c4aacac3c49fda07944213916569da0c80296c522cabc348988376eb0d86",
+  "actual_sample_indices": [
+    0,
+    1,
+    1151232,
+    2302463
+  ],
+  "actual_sample_lengths": [
+    4096,
+    4096,
+    4096,
+    4096
+  ],
+  "real_c_signature_and_block_verification": true,
+  "original_image_modified": false,
+  "host_only": true,
+  "boot_root_authenticated": false,
+  "qemu_tested": false,
+  "hardware_tested": false,
+  "os_profile": "ios-26.5.2-23F84",
+  "component": "OS"
+}

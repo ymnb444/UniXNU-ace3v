@@ -2008,3 +2008,31 @@ core `.gitmodules`/gitlinks及设备feeds现指向远端可获取的已验收依
   2. 若无空闲空间，需用 TWRP/恢复环境对 userdata F2FS 做离线 shrink（参考 `UniXNU/docs/porting/dual-system-partition.md`），再创建 `unixnu`；
   3. 为 `unixnu` 准备并写入包含 OS/SystemOS 窗口和 OS.vroot/SystemOS.vroot 的 SHNGROOT 根镜像。
 - 证据：用户文本（无照片）：`rceStorage: UFS start failed (root step 3: root manifest rejecueSourceStorage,cpp:188`，BT 行 `0xfffffff00b70e91c ...`；镜像 `m26/boot_ace3v_m26.img` SHA-256 `dc7e0197...8276a`。
+
+## 2026-12-24：切换 iPhone 17,2 iOS 26.5.2 23F84 路线，完成固件/root policy/SHNGROOT 根镜像准备（未写手机）
+
+用户明确目标改为 **iPhone 16 Pro Max（iPhone17,2，D94AP）的 iOS 26**，不再沿用 iPadOS 27.0.1 24A446。本轮在 Linux VM 完成以下准备（**手机仍未写任何分区，原 ColorOS userdata 未动**）：
+
+- **新 OS profile**：`UniXNU/profiles/os/ios-26.5.2-23F84/profile.toml`（iPhone17,2，D94AP，`chip_id=33088`，`board_id=14`，`slide=-0x1000000`）。
+  - iPhone 26.5.2 kernelcache：SHA-256 `2276364d028954a1152e721820f243f9400ce5d4b13c6d57f021f010afd1eabf`，MH_FILESET arm64e，302 entries，base `0xfffffff007004000`。
+  - `early_security_init`：`com.apple.driver.AppleMobileFileIntegrity=0xfffffff008edda30`。按同 build 23F84 iPadOS 26 AMFI `__TEXT_EXEC+0xdee0` 对位，iPad `0xfffffe0008f13c80` 与 iPhone `0xfffffff008edda30` 两处 64 B 指令字节完全一致。
+  - roots：以 iPhone cache 实际 entries 为准，移除不存在的 `com.apple.iokit.IOHIDEventDriver` 和 `com.apple.driver.ApplePencilDriver`；其余 46 个 root（含 `AppleImage4`、`IOCryptoAcceleratorFamily`、`IOStorageFamily`、`apfs`、`IOHIDFamily` 等）均存在。`com.apple.security.AppleImage4` 存在，`SourceStorage` 的 Image4 依赖可用。
+- **固件解包与校验**：
+  - IPSW：`iPhone17,2_26.5.2_23F84_Restore.ipsw`（`https://updates.cdn-apple.com/2026SpringFCS/fullrestores/140-26194/0358D1F3-1C15-44F7-A711-93D2987CA188/iPhone17,2_26.5.2_23F84_Restore.ipsw`）。
+  - OS `094-54688-107.dmg.aea` 解密后为裸 APFS 容器：`9,430,892,544 B`，SHA-256 `14b119c0d44826e080c9cd61f3f5cf9ff7449d990b1f5e0dfb4b93fc3a29d58b`，卷 `LuckF23F84.D94OS`，UUID `1A2E284A-0A7E-40A9-8F5D-35A1C1F44E9E`。
+  - SystemOS `094-54806-109.dmg.aea` 解密后为裸 APFS 容器：`5,244,977,152 B`，SHA-256 `7e992fd0fde7339a45607b511f4c024641f71095c6730de0a1c9f47b3970df56`，卷 `LuckF23F84.D94SystemCryptex`，UUID `21AAD942-A60B-4026-B7B4-0A57205CC9A9`。
+  - 上述 UUID/SHA 已写入 profile `[root]` 与 `[payload.adt] root_match_volume_uuid`。
+- **iPhone OS root policy（新 owner 密钥）**：用 `scripts/make-root-policy-27.py` 在 Linux 上生成并逐块验证，输出在 `scripts/policies/ios-26.5.2-23F84/{OS,SystemOS}/`（按仓库 `.gitignore` 不入库，构建时按需生成/携带）：
+  - OS：`manifest.bin` 73,679,392 B（2,302,464 blocks），header-only 544 B 签名头 SHA-256 `b4adee5330df6a30610f88ea8408b2a90223a9c71fb4d8d13969b8f7ecbe00b1`。
+  - SystemOS：`manifest.bin` 40,976,928 B（1,280,512 blocks），签名头 SHA-256 `49b9591d64105bdbd058be36dd3bf9a03c61b85bd544d7541d4bd55b6ab0bdae`。
+  - 新 `owner_boot_set_hash`：`b6679bf77b38e6fec48947a8ba2615a1368cbc14f35fb9290aea3076a1fadd0a55b7958081104198212e8b6f6fcffb45`；`package/OwnerBootIdentity.h` 与 `board.toml [adt.chosen.bytes] boot-manifest-hash` 已同步；两处 544 B header SHA-256 pin 已同步。
+- **TrustCache 包**：`094-54688-107.dmg.aea.trustcache` + `094-54806-109.dmg.aea.trustcache` 经 `bundle-ipsw-trust.py` 打成 `build/ios26/trustcache.bin`（88,428 B，[3566, 116] entries，SHA-256 `c3aa93786ea016d1884799588a6e269740d69f34cd4140cf6125a76967bc9911`）；`board.toml [payload] trust_cache_sha256` 已更新。
+- **SHNGROOT v2 根镜像**：新增 `scripts/build-userdata-root-image-ios26.py` 并生成 `build/userdata-root-ios26/userdata-root.img`：
+  - 总大小 `14,793,310,208 B`（13.78 GiB），`userdata` 容量 234,596,921,344 B（218.49 GiB），可容纳。
+  - v2 清单 SHA-256 `7e923c3e1dc2453c965f05198f3ff18045dec66f68efcddac372280a46ba0241`；入口：OS `@0x100000`、SystemOS `@0x232300000`、OS.vroot `@0x36ad00000`（73,678,848 B，sha `f5ce1db5…`）、SystemOS.vroot `@0x36f400000`（40,976,384 B，sha `6367392e…`）。
+  - 仅生成镜像，**未刷入手机**；刷写需要用户明确授权覆盖 `userdata`（会清空原 Android 数据）。
+- **代码/仓库状态**：`board.toml` 已把 `os_profile` 切到 `ios-26.5.2-23F84`，root 列表移除 iPhone 26 cache 不存在的 `IOHIDEventDriver`/`ApplePencilDriver`；设备仓库与核心 profile 改动已提交（本轮）。
+- **下一步（接续）**：
+  1. iPhone 26 kernel prelink：现有 `UniXNU-ci` 的 `ace3v-kernel-linux.yml` 及 `fileset-24A446-symbols.json` 针对 24A446；需按 iPhone17,2 26.5.2 kernelcache（base `0xfffffff007004000`，slide `-0x1000000`）重新核对 23F84 fixtures/锚点并跑构建。
+  2. 更新 `ace3v-kernel-linux.yml` 的 profile/fixture/trustcache/root-policy 输入，产出 iPhone26 `payload.img`。
+  3. 真机 `fastboot boot` 验证内核通过 root policy 与 UFS root step 3；确认 root manifest 通过后，再按用户授权刷 `userdata` 的 SHNGROOT v2 镜像。
