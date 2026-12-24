@@ -2060,3 +2060,21 @@ core `.gitmodules`/gitlinks及设备feeds现指向远端可获取的已验收依
   - payload.img 167,772,160 B（已拆分为 `kernel.macho.0/.1`），SHA-256 `0eb1b56e06f2b6bb130aa3edf1151c23364faa2356c8164f12fc8574bd080f67`。
   - boot 镜像 `boot_ace3v_ios26_split3.img` 28,016,640 B，SHA-256 `abc5be8627e484624ba4ab3bfd468e0a99d917973d63dc0b71f3ed4838fe653e`，CDN `https://aka.doubaocdn.com/s/iKcvjyDmDZ`；已下载到 Windows `ios26\boot_ace3v_ios26_split3.img`。
 - 手机仍未写任何分区；当前停在旧 panic 屏，`fastboot devices`/`adb devices` 均为空。下一步需长按电源 10–15 秒强制重启并进入 fastboot，再 `fastboot boot boot_ace3v_ios26_split3.img` 验证是否越过 corecrypto 进入下一阶段；若仍 panic，记录新返回地址继续对位剩余 60 个唯一目标（以及 64 个 closure data 引用）。
+
+## 2026-12-24/25：iOS 26 内核越过 root manifest 进入用户态；userdata 已刷入；用户态访问空 framebuffer 引发 panic（split10 诊断桩已构建）
+
+- **userdata 刷入（用户明确授权）**：将准备好的 `build/userdata-root-ios26/userdata-root.img`（14,793,310,208 B，SHA-256 `f02c183ebd9669e73db459e7ce2be2e86d55f045c09b39c50123ee06b15dd3ce`，SHNGROOT v2）刷入 Ace 3V 的 `userdata`。新版 fastboot 37.0.3 在刷 `userdata` 前错误执行 `fetch super` 而崩溃；改用 platform-tools 34.0.5 fastboot 成功后完成：`Sending sparse 'userdata' 1/54 … 54/54`，`Finished. Total time: 393.860s`，全程覆盖原 ColorOS 数据。
+- **iPhone 26 内核符号/数据锚点状态**：`UniXNU-ci` 主分支（commit `1744c03` 之前）已包含 259 个函数 anchors 与 2 个数据 anchors：
+  - `0xfffffff007cf86e8 -> __ZN15IORegistryEntry9metaClassE`
+  - `0xfffffff007ceb510 -> __ZN10IONotifier9metaClassE`
+  - `fileset-unmapped-call.patch` 对未解析 fileset 调用采用返回 0 的兜底，并保留不可达 `panic` 引用。
+- **split9 真机结果**：刷 `userdata` 后 `fastboot boot boot_ace3v_ios26_split9.img` 不再报 `root manifest rejected`，也越过此前所有缺符号/Data Abort；最终在 **`com.apple.iokit.IOMobileGraphicsFamily`** 内发生 Data Abort：
+  - `pc 0xfffffff009d344dc`，`ESR 0x96000004`，`FAR 0x0`
+  - 用原始 iPhone kernelcache 解析：`0xfffffff009d344a4` 是 `com.apple.iokit.IOMobileGraphicsFamily` 的 `IOMobileFramebufferUserClient::externalMethod`，`x1=0x5a` (selector 90) 来自用户态 IOConnect 调用；`ldr x0,[x0,#0xd8]` 取到的 `fIOMobileFramebuffer` 为 NULL，随后 `ldr x16,[x0]` 空指针解引用。
+  - 说明内核已完成 UFS/root manifest/根文件系统阶段，启动已进入用户态；Ace 3V 无 Apple DCP/显示控制器，`IOMobileFramebufferLegacy` 未创建实例。
+- **split10 诊断桩（待真机验证）**：在 `UniXNU-ci` 工作流 `ace3v-kernel-ios26.yml` 的 kernel 构建后、payload 打包前新增二进制补丁：把 `IOMobileFramebufferUserClient::externalMethod`（VA `0xfffffff009d344a4`，kernel.macho `__TEXT_EXEC` 文件偏移 `0x2d304a4`）入口前 8 字节改为 `mov w0, #-0x1fffffff; retab`，让所有 externalMethod 调用直接返回 IOReturn 错误、不再解引用空 framebuffer。
+  - 核心 repo（`ymnb444/UniXNU-ci`）commit `1744c03`；CI run `51625057920`（artifact `17784078854`，大小 71,112,156 B）成功。
+  - `build12` kernel 补丁字节已核验：`e00f0332ff0f5fd6`；missing unique 仍 21。
+  - 打包 `boot_ace3v_ios26_split10.img` 28,016,640 B，SHA-256 `48cdf05841a566c653c47f5575fde1ccf46ef34fa932d7ef7abe14fed9714824`，已放 Windows `ios26\`；kernel SHA `e907490b…`，payload SHA `3d63ba79…`。
+  - 该桩仅为诊断，用于观察不 panic 后用户态卡在 backboardd/SpringBoard 还是新 panic；真正进桌面仍需完成 `IOMobileFramebufferLegacy` 显示后端（旧 iPadOS 27 线使用的 `NativeLegacyDisplay`/GOP/Adreno 桥接需要按 iPhone17,2 iOS 26.5.2 ABI 重新生成 fixture 并适配）。
+- **设备状态**：手机停在 split9 的 framebuffer 空指针 panic 屏，ADB/fastboot 不可见；用户手动重启进 fastboot 后即可刷入 split10 验证。

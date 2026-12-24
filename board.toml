@@ -347,16 +347,11 @@ kernel_args = [
   "kt_fixed_zones=120",
   # Original display family with GPU composition and fence-controlled GOP/DPU presentation.
   # Absent uses the driver's zero default, preserving console output.
-  # Input: touch at stage 4, HID reports, polled frame path.
-  "offline-hid-home=1",
-  "offline-hid-input=1",
-  # Backboardd accepts a Digitizer/Touch Screen service, not keyboard-first HID.
-  # Display client, APFS load and the display refresh tick.
-  "offline-mobile-graphics-client=1",
-  "offline-mobile-graphics-load=1",
-  "offline-apfs-load=1",
+  # iOS 26 clean boot: the inherited iPadOS 27 offline probes are disabled here.
+  # offline-mobile-graphics-client=1 made bsd_init allocate the abstract
+  # IOMobileFramebufferUserClient and call externalMethod(0x5a) with a NULL
+  # framebuffer, which produced the 0xfffffff009d344dc Data Abort.
   "-apfs_shared_datavolume",
-  "offline-key-events=1",
   # Storage: source-storage UFS root (the 24A446 OS policy travels as kernel.macho.vroot and OS.vroot).
   "native-source-storage=1",
   "sheng-data-persist=2",
