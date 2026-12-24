@@ -502,5 +502,10 @@ unixnu-driver-args = "offline-legacy-register=1 offline-legacy-gop=1 offline-leg
 # libkern/image4/image4_v2.c created by the iPadOS 27 darwin26-kpi OS patch;
 # iOS 26 does not apply that OS series and its kernelcache has no image4_v2_*_ KPI references.
 [os_overrides."ios-26.5.2-23F84"]
+[os_overrides."ios-26.5.2-23F84".components]
+include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "AppleKeyStoreState", "VirtioMmioBlock", "ShengUfs", "RamBlock", "VerifiedRoot", "Sm7675Platform"]
 [os_overrides."ios-26.5.2-23F84".kernel]
 patch_series = ["arch:patches/xnu/series", "soc:patches/xnu-12377/series", "os:patches/xnu/series", "device:patches/xnu-12377/series-ios26"]
+defconfig = "ace3v_ios26_defconfig"
+archives = ["build-corecrypto-14.py", "build-corecrypto-14.py --namespace", "component:ArmDTPlatform", "component:ArmCpu", "build-libpthread-kernel.py", "component:AppleKeyStoreState", "component:VirtioMmioBlock", "component:ShengUfs", "component:RamBlock", "build-ios26-boot-stubs.py", "build-fileset-release-reference.py --tree . --lto"]
+embedded_components = {}
