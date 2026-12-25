@@ -1,6 +1,6 @@
 --- a/osfmk/kern/ipc_kobject.c
 +++ b/osfmk/kern/ipc_kobject.c
-@@ -563,7 +563,7 @@
+@@ -565,5 +565,5 @@
  	/* Check kobject mig filter mask, if exists. */
 -	if (filter_mask != NULL &&
 +	if (0 && filter_mask != NULL &&
