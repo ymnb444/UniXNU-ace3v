@@ -315,13 +315,13 @@ __attribute__((noreturn, used, section(".text.b_main"))) void panic_screen_main 
   g.h = 0;
   format (&g, fmt, args);
 #if PANIC_TRACE_FRAMES
-  /* Bounded frame links from this CPU. Raw authenticated LR values are kept
+  /* Bounded frame links from this CPU. Raw authenticated LR values (fp[1]) are kept
    * for offline symbolization; never follow an unchecked stack pointer. */
   {
     const u64 *fp = (const u64 *)__builtin_frame_address(0);
     for (u32 i = 0; i < PANIC_TRACE_FRAMES; ++i) {
       if (!readable((const char *)fp, 0) || !readable((const char *)(fp + 1), 0)) break;
-      format(&g, i ? " %p" : "\nBT %p", fp + 1);
+      format(&g, i ? " %p" : "\nBT %p", fp[1]);
       const u64 next = fp[0], at = (u64)fp;
       if ((next & 15) || next <= at || next - at > 0x4000) break;
       fp = (const u64 *)next;
