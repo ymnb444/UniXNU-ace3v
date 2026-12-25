@@ -101,11 +101,15 @@ static IOReturn hostIssue (const UfsSlot &slot, uint32_t direction, uint32_t dat
       (dataBytes ? (direction != 1 && direction != 2) : direction != 0)) return kIOReturnBadArgument;
   if (gHost.poisoned) return kIOReturnNotReady;
   if (read32 (gHost.hc, 0x58) & slot.bit) {
+    IOLog ("NativeUfs: POISON issue-doorbell slot=%u hc58=%08x hc20=%08x hc30=%08x hc34=%08x\n", slot.index,
+           read32 (gHost.hc, 0x58), read32 (gHost.hc, 0x20), read32 (gHost.hc, 0x30), read32 (gHost.hc, 0x34));
     gHost.poisoned = true;
     gHost.ready = false;
     return recordTransport (kIOReturnBusy, *ocs);
   }
   if (read32 (gHost.hc, 0x20) & kUfsFatalStatus) {
+    IOLog ("NativeUfs: POISON issue-fatal hc20=%08x hc58=%08x hc30=%08x hc34=%08x\n", read32 (gHost.hc, 0x20),
+           read32 (gHost.hc, 0x58), read32 (gHost.hc, 0x30), read32 (gHost.hc, 0x34));
     gHost.poisoned = true;
     gHost.ready = false;
     return recordTransport (kIOReturnIOError, *ocs);
@@ -180,6 +184,10 @@ static IOReturn hostAwait (const UfsSlot &slot, uint32_t dataBytes, uint64_t dea
   gRootDiagnostic.isSeen = state.interruptSeen;
   *ocs = state.ocs;
   if (end != UfsTransferEnd::Completed) {
+    IOLog ("NativeUfs: POISON transfer-%s slot=%u ocs=%x polls=%u db=%x is=%x hc58=%08x hc20=%08x hc30=%08x hc34=%08x\n",
+           end == UfsTransferEnd::Timeout ? "timeout" : "fatal", slot.index, state.ocs, state.polls,
+           state.doorbellSeen, state.interruptSeen, read32 (gHost.hc, 0x58), read32 (gHost.hc, 0x20),
+           read32 (gHost.hc, 0x30), read32 (gHost.hc, 0x34));
     // No cancel/reset/retry: the controller may still own the buffer, even
     // with DB=0. Keep it allocated and prohibit all subsequent CPU writes.
     gHost.poisoned = true;
@@ -204,12 +212,14 @@ static bool hostClearUcd (const UfsSlot &slot)
   if (gHost.poisoned) return false;
   // Check before touching the command/response area, not just before ringing.
   if (read32 (gHost.hc, 0x58) & slot.bit) {
+    IOLog ("NativeUfs: POISON clear-doorbell slot=%u hc58=%08x\n", slot.index, read32 (gHost.hc, 0x58));
     gHost.poisoned = true;
     gHost.ready = false;
     recordTransport (kIOReturnBusy, 15);
     return false;
   }
   if (read32 (gHost.hc, 0x20) & kUfsFatalStatus) {
+    IOLog ("NativeUfs: POISON clear-fatal hc20=%08x\n", read32 (gHost.hc, 0x20));
     gHost.poisoned = true;
     gHost.ready = false;
     recordTransport (kIOReturnIOError, 15);
@@ -224,6 +234,7 @@ static bool hostClearUcd (const UfsSlot &slot)
 
 static IOReturn hostProtocolError (uint32_t reason)
 {
+  IOLog ("NativeUfs: POISON protocol=%u ocs=%x\n", reason, gRootDiagnostic.ocs);
   gRootDiagnostic.protocol = reason;
   gHost.ready = false;
   gHost.poisoned = true;
