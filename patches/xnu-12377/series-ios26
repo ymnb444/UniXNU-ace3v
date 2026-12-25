@@ -209,3 +209,6 @@ uke-gpu-private-pool-reservation.patch
 
 # iOS 26.5.2 TrustCache interface v5: AMFI queries type 3; allow it (as darwin26-kpi does).
 zzzzz-ios26-trustcache-query-types.patch
+
+# iOS 26: bypass the per-task mach trap filter mask evaluation (sandbox syscall-mig denies everything).
+zzzzzz-ios26-mach-trap-filter-bypass.patch

@@ -1,0 +1,11 @@
+--- a/osfmk/arm64/bsd_arm64.c
++++ b/osfmk/arm64/bsd_arm64.c
+@@ -266,7 +266,7 @@ mach_syscall(struct arm_saved_state *state)
+ 	struct proc *proc = tro->tro_proc;
+ 	uint8_t *filter_mask = task_get_mach_trap_filter_mask(task);
+ 
+-	if (__improbable(filter_mask != NULL &&
++	if (__improbable(0 && filter_mask != NULL &&
+ 	    !bitstr_test(filter_mask, call_number) &&
+ 	    mac_task_mach_trap_evaluate != NULL)) {
+ 		retval = mac_task_mach_trap_evaluate(proc, call_number);
