@@ -212,3 +212,6 @@ zzzzz-ios26-trustcache-query-types.patch
 
 # iOS 26: bypass the per-task mach trap filter mask evaluation (sandbox syscall-mig denies everything).
 zzzzzz-ios26-mach-trap-filter-bypass.patch
+
+# iOS 26: bypass the kobject MIG filter-mask evaluation (sandbox syscall-mig denies everything).
+zzzzzzz-ios26-kobj-mig-filter-bypass.patch

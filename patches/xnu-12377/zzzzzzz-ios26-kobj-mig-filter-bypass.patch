@@ -1,0 +1,9 @@
+--- a/osfmk/kern/ipc_kobject.c
++++ b/osfmk/kern/ipc_kobject.c
+@@ -563,7 +563,7 @@
+ 	/* Check kobject mig filter mask, if exists. */
+-	if (filter_mask != NULL &&
++	if (0 && filter_mask != NULL &&
+ 	    (idx == KOBJ_IDX_NOT_SET || !bitstr_test(filter_mask, idx)) &&
+ 	    mac_task_kobj_msg_evaluate != NULL) {
+ 		/* No index registered by Sandbox, or not in filter mask: evaluate policy. */
