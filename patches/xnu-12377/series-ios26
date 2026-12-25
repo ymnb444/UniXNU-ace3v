@@ -206,3 +206,6 @@ uke-gpu-system-shader-cache.patch
 uke-gpu-private-pool-reservation.patch
 
 # iOS 27 libImage4_V2 KPI (AppleImage4 kext -> kernel monitor wrappers).
+
+# iOS 26.5.2 TrustCache interface v5: AMFI queries type 3; allow it (as darwin26-kpi does).
+zzzzz-ios26-trustcache-query-types.patch
