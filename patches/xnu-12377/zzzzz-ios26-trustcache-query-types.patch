@@ -1,16 +1,18 @@
 --- a/bsd/kern/kern_trustcache.c
 +++ b/bsd/kern/kern_trustcache.c
-@@ -736,8 +736,11 @@
+@@ -736,11 +736,10 @@
  {
  	kern_return_t ret = KERN_NOT_FOUND;
  
 -	/* Validate the query type preemptively */
 -	if (query_type >= kTCQueryTypeTotal) {
+-		printf("unable to query trust cache: invalid query type: %u\n", query_type);
+-		return KERN_INVALID_ARGUMENT;
+-	}
 +	/*
-+	 * Validate the query type preemptively. Darwin 26 TrustCache interface
-+	 * version 5 libraries define further query types and validate them.
++	 * Darwin 26 AMFI knows query types beyond kTCQueryTypeTotal (it queries
++	 * type 3); the kext validates its own query type, so do not reject here.
 +	 */
-+	if (query_type >= kTCQueryTypeTotal && amfi->TrustCache.version < 5) {
- 		printf("unable to query trust cache: invalid query type: %u\n", query_type);
- 		return KERN_INVALID_ARGUMENT;
- 	}
+ 
+ 	/* Lock the runtime as shared */
+ 	lck_rw_lock_shared(&trust_cache_rt_lock);
