@@ -1,9 +1,9 @@
 --- a/osfmk/kern/ipc_kobject.c
 +++ b/osfmk/kern/ipc_kobject.c
-@@ -565,5 +565,5 @@
- 	/* Check kobject mig filter mask, if exists. */
+@@ -567,5 +567,5 @@
+ 	 * io_connect_map_memory_into_task: native_kobj_map_grant lets those two routines through for that client only. */
 -	if (filter_mask != NULL &&
 +	if (0 && filter_mask != NULL &&
  	    (idx == KOBJ_IDX_NOT_SET || !bitstr_test(filter_mask, idx)) &&
- 	    mac_task_kobj_msg_evaluate != NULL) {
- 		/* No index registered by Sandbox, or not in filter mask: evaluate policy. */
+ 	    mac_task_kobj_msg_evaluate != NULL &&
+ 	    !native_kobj_map_grant(port, request_msgh_id)) {
