@@ -94,8 +94,9 @@ commit = "abe98d6751a83d35d34056cce59f9d2a730d51d4"
 [[source]]
 name = "RamBlock"
 kind = "driver"
-git = "https://github.com/Allenwdk/RamBlock.git"
-commit = "8fa261153fc36e5dbb3aa6163244d8d1cc63bcdd"
+# ymnb444 fork: diagnose the persist overlay open result (Fresh vs Failed).
+git = "https://github.com/ymnb444/RamBlock.git"
+commit = "6e8e86d70c6ae65f8478cd28f7c5d0608acf1698"
 
 # SM7675 host, peripheral and DisplayPort Alt Mode based on sheng's controller.
 [[source]]
