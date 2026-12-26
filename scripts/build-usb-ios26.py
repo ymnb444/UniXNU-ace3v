@@ -223,6 +223,8 @@ usb_stubs.write_text('''// SPDX-License-Identifier: BSD-2-Clause-Patent
 #include "NativeExternalDisplay.h"
 extern "C" volatile uint32_t native_usb_stats[54] = {};
 extern "C" bool native_legacy_dp_debug() { return false; }
+extern "C" bool native_legacy_panel_dma_left_ready() { return false; }
+extern "C" IOReturn native_legacy_panel_route_dma(bool) { return kIOReturnUnsupported; }
 IOReturn uke_dp_set_external_display(const NativeExternalDisplayLink *) { return kIOReturnUnsupported; }
 ''')
 compile_cpp(usb_stubs, OUT / 'UsbIos26Stubs.o', usb_flags)
