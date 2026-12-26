@@ -215,6 +215,7 @@ compile_cpp(USB / 'QcomDwc3.cpp', OUT / 'QcomDwc3.o', usb_flags)
 compile_cpp(KITS / 'UsbProbe.cpp', OUT / 'UsbProbe.o', usb_flags)
 compile_cpp(KITS / 'UkeUsbBoard.cpp', OUT / 'UkeUsbBoard.o', (*usb_flags, '-I', str(ROOT / 'drivers/GopFramebuffer')))
 compile_c(KITS / 'QcomRpmh.c', OUT / 'QcomRpmh.o', extra=('-I', str(KITS)))
+compile_c(KITS / 'GeniI2c.c', OUT / 'GeniI2c.o', extra=('-I', str(KITS)))
 # The display backend is not part of the iOS 26 USB-only archive: stub its two entry points and
 # the boot-log statistics array the USB probe fills.
 usb_stubs = OUT / 'UsbIos26Stubs.cpp'
@@ -268,6 +269,6 @@ run([llvm / 'llvm-objcopy', '--remove-section=__DATA,__mod_init_func', '--global
 
 archive = OUT / 'libUsbIos26.a'
 archive.unlink(missing_ok=True)
-objects = [usb_late, OUT / 'usb-bindings.o', OUT / 'usb-addresses.o', OUT / 'UsbProbe.o', OUT / 'UkeUsbBoard.o', OUT / 'QcomRpmh.o', OUT / 'UsbIos26Stubs.o']
+objects = [usb_late, OUT / 'usb-bindings.o', OUT / 'usb-addresses.o', OUT / 'UsbProbe.o', OUT / 'UkeUsbBoard.o', OUT / 'QcomRpmh.o', OUT / 'GeniI2c.o', OUT / 'UsbIos26Stubs.o']
 subprocess.run(['xcrun', 'ar', 'rcs', str(archive), *map(str, objects)], check=True)
 print(f'usb-ios26: {archive}')
