@@ -207,7 +207,9 @@ for i in range(usb_abi.get('base_slots', 168), len(usb_slots)):
 usb_header += f'}};\nstatic_assert(sizeof(AppleUSBXDCI)=={usb_abi["instance_size"]},"Original controller instance size");\n'
 (OUT / 'OriginalUsbXdciABI.h').write_text(usb_header)
 
-usb_flags = ('-DQCOM_DWC3_UKE_USB2', '-DQCOM_DWC3_NO_XHCI', '-I', str(OUT), '-I', str(USB), '-I', str(KITS))
+remoteproc = ROOT / 'kits/Sm7675Platform/remoteproc'
+usb_flags = ('-DQCOM_DWC3_UKE_USB2', '-DQCOM_DWC3_NO_XHCI', '-I', str(OUT), '-I', str(USB), '-I', str(KITS),
+             '-I', str(remoteproc))
 compile_cpp(USB / 'QcomDwc3.cpp', OUT / 'QcomDwc3.o', usb_flags)
 compile_cpp(KITS / 'UsbProbe.cpp', OUT / 'UsbProbe.o', usb_flags)
 compile_cpp(KITS / 'UkeUsbBoard.cpp', OUT / 'UkeUsbBoard.o', (*usb_flags, '-I', str(ROOT / 'drivers/GopFramebuffer')))
