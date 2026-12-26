@@ -215,3 +215,4 @@ zzzzzz-ios26-mach-trap-filter-bypass.patch
 
 # iOS 26: bypass the kobject MIG filter-mask evaluation (sandbox syscall-mig denies everything).
 zzzzzzz-ios26-kobj-mig-filter-bypass.patch
+zzzzzzzz-ios26-usb-probe-start.patch
