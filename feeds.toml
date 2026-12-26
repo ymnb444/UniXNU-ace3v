@@ -101,8 +101,8 @@ commit = "6e8e86d70c6ae65f8478cd28f7c5d0608acf1698"
 [[source]]
 name = "QcomDwc3"
 kind = "driver"
-git = "https://github.com/Allenwdk/QcomDwc3.git"
-commit = "7eb6ccffbb1a59ddfee9ae80f7147d6ae2854183"
+git = "https://github.com/ymnb444/QcomDwc3.git"
+commit = "cf0f65dcda5eef653e81fc23f0d28de711374666"
 
 # Software key wrapping used by the 24A446 Data fixture, with legacy boot argument names.
 [[source]]

@@ -504,4 +504,4 @@ include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "AppleKeyStore
 [os_overrides."ios-26.5.2-23F84".kernel]
 patch_series = ["arch:patches/xnu/series", "soc:patches/xnu-12377/series", "os:patches/xnu/series", "device:patches/xnu-12377/series-ios26"]
 defconfig = "ace3v_ios26_defconfig"
-archives = ["build-corecrypto-14.py", "build-corecrypto-14.py --namespace", "component:ArmDTPlatform", "component:ArmCpu", "build-libpthread-kernel.py", "component:AppleKeyStoreState", "component:VirtioMmioBlock", "component:ShengUfs", "component:RamBlock", "build-ios26-boot-stubs.py", "build-fileset-release-reference.py --tree . --lto"]
+archives = ["build-corecrypto-14.py", "build-corecrypto-14.py --namespace", "component:ArmDTPlatform", "component:ArmCpu", "build-libpthread-kernel.py", "component:AppleKeyStoreState", "component:VirtioMmioBlock", "component:ShengUfs", "component:RamBlock", "build-ios26-boot-stubs.py", "build-usb-ios26.py", "build-fileset-release-reference.py --tree . --lto"]
