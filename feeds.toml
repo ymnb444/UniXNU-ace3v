@@ -2,11 +2,10 @@
 [[source]]
 name = "IOStorageFamily"
 kind = "refer"
-git = "https://github.com/apple-oss-distributions/IOStorageFamily.git"
+# ymnb444 fork: executeRequest failure diagnostics (IOSFDBG line with provider/block/direction).
+git = "https://github.com/ymnb444/IOStorageFamily.git"
 ref = "main"
-# IOStorageFamily-337.100.1: the public source API the source-storage runtime compiles against
-# (scripts/build-sheng-source-storage.py pins the same revision). 315 (e45fbe3) is the 17-line tree.
-commit = "7edb88fbae296fb7c8ce2f64e115e116e566d51c"
+commit = "b172e0f4e12ef2dd9d8ee79218bbcaf0ed27de05"
 
 # SM7675 platform and shared ADSP/WPSS remote-processor resources.
 [[source]]
