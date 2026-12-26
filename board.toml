@@ -500,7 +500,7 @@ unixnu-driver-args = "offline-legacy-register=1 offline-legacy-gop=1 offline-leg
 [os_overrides."ios-26.5.2-23F84"]
 remove = ["kernel.embedded_components.NativeFocusPenPro", "kernel.embedded_components.QcomIris"]
 [os_overrides."ios-26.5.2-23F84".components]
-include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "AppleKeyStoreState", "VirtioMmioBlock", "ShengUfs", "RamBlock", "VerifiedRoot", "Sm7675Platform"]
+include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "AppleKeyStoreState", "VirtioMmioBlock", "ShengUfs", "RamBlock", "VerifiedRoot", "QcomDwc3", "Sm7675Platform"]
 [os_overrides."ios-26.5.2-23F84".kernel]
 patch_series = ["arch:patches/xnu/series", "soc:patches/xnu-12377/series", "os:patches/xnu/series", "device:patches/xnu-12377/series-ios26"]
 defconfig = "ace3v_ios26_defconfig"
