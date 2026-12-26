@@ -1,13 +1,8 @@
-# iOS 26 (23F84) USB device-mode bring-up: start the USB probe after BSD init.
-#
-# On iPadOS 27 the display late probe (LegacyDisplayProbe.cpp) calls uke_usb_probe().
-# The iOS 26 USB-only kernel does not build the display backend, so bsd_autoconf starts
-# uke_usb_probe() directly; the probe stays opt-in through the existing usb=1 boot argument.
 diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
-index 943459a..f0a1b2c 100644
 --- a/bsd/kern/bsd_init.c
 +++ b/bsd/kern/bsd_init.c
-@@ -1258,6 +1258,12 @@ bsd_autoconf(void)
+@@ -1134,6 +1134,11 @@
+ 	extern void native_legacy_display_late_probe(void);
  	native_legacy_display_late_probe();
  #endif
 +	/* iOS 26 USB-only kernel: no display late probe to start the USB device probe. */
