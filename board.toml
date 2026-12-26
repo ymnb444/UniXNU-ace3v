@@ -328,6 +328,7 @@ kernel_args = [
   "boot-progress=2",
   "sheng-gpu-preempt=2",
   "uke-backlight-runtime=1",
+  "sheng-backlight=1",
   "appsync=1",
   "uke-backlight-irq=1",
   "debug=334",

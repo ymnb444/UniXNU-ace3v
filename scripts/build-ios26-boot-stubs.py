@@ -51,7 +51,6 @@ extern "C" void boot_flight_cpu_status(uint64_t out[32]) { for (unsigned i = 0; 
 extern "C" int boot_flight_worker_stack(void *, uint64_t *, unsigned *, uint64_t *, uint64_t *) { return 0; }
 extern "C" void *native_adreno_prepare_external(void *, uint32_t, const void *) { return nullptr; }
 extern "C" void native_adreno_finish_external(void *) {}
-extern "C" bool native_backlight_runtime_ready(void) { return false; }
 extern "C" void native_adreno_log_publish_profiles(void) {}
 extern "C" void native_legacy_method_trace(void *, uint32_t, const void *, uint32_t, unsigned) {}
 extern "C" void sheng_cpufreq_poll(void) {}

@@ -216,6 +216,10 @@ compile_cpp(KITS / 'UsbProbe.cpp', OUT / 'UsbProbe.o', usb_flags)
 compile_cpp(KITS / 'UkeUsbBoard.cpp', OUT / 'UkeUsbBoard.o', (*usb_flags, '-I', str(ROOT / 'drivers/GopFramebuffer')))
 compile_c(KITS / 'QcomRpmh.c', OUT / 'QcomRpmh.o', extra=('-I', str(KITS)))
 compile_c(KITS / 'GeniI2c.c', OUT / 'GeniI2c.o', extra=('-I', str(KITS)))
+# The WCD shared-SE0 I2C bus that routeWcd() needs is owned by the backlight service (AppleARMBacklight.cpp);
+# compile it with its probe, as the iPadOS 27 display archive does.
+compile_cpp(KITS / 'AppleARMBacklight.cpp', OUT / 'AppleARMBacklight.o', ('-Oz',))
+compile_cpp(KITS / 'BacklightProbe.cpp', OUT / 'BacklightProbe.o', usb_flags)
 # The display backend is not part of the iOS 26 USB-only archive: stub its two entry points and
 # the boot-log statistics array the USB probe fills.
 usb_stubs = OUT / 'UsbIos26Stubs.cpp'
@@ -227,7 +231,6 @@ extern "C" bool native_legacy_dp_debug() { return false; }
 extern "C" bool native_legacy_panel_dma_left_ready() { return false; }
 extern "C" IOReturn native_legacy_panel_route_dma(bool) { return kIOReturnUnsupported; }
 IOReturn uke_dp_set_external_display(const NativeExternalDisplayLink *) { return kIOReturnUnsupported; }
-IOReturn uke_backlight_with_wcd_bus(UkeWcdBusAction, void *) { return kIOReturnNotReady; }
 ''')
 compile_cpp(usb_stubs, OUT / 'UsbIos26Stubs.o', usb_flags)
 
@@ -267,9 +270,12 @@ for stem in ('usb-bindings', 'usb-addresses'):
 usb_late = OUT / 'QcomDwc3.late.o'
 run([llvm / 'llvm-objcopy', '--remove-section=__DATA,__mod_init_func', '--globalize-symbol=__GLOBAL__sub_I_QcomDwc3.cpp',
      OUT / 'QcomDwc3.o', usb_late])
+backlight_late = OUT / 'AppleARMBacklight.late.o'
+run([llvm / 'llvm-objcopy', '--remove-section=__DATA,__mod_init_func', '--globalize-symbol=__GLOBAL__sub_I_AppleARMBacklight.cpp',
+     OUT / 'AppleARMBacklight.o', backlight_late])
 
 archive = OUT / 'libUsbIos26.a'
 archive.unlink(missing_ok=True)
-objects = [usb_late, OUT / 'usb-bindings.o', OUT / 'usb-addresses.o', OUT / 'UsbProbe.o', OUT / 'UkeUsbBoard.o', OUT / 'QcomRpmh.o', OUT / 'GeniI2c.o', OUT / 'UsbIos26Stubs.o']
+objects = [usb_late, backlight_late, OUT / 'BacklightProbe.o', OUT / 'usb-bindings.o', OUT / 'usb-addresses.o', OUT / 'UsbProbe.o', OUT / 'UkeUsbBoard.o', OUT / 'QcomRpmh.o', OUT / 'GeniI2c.o', OUT / 'UsbIos26Stubs.o']
 subprocess.run(['xcrun', 'ar', 'rcs', str(archive), *map(str, objects)], check=True)
 print(f'usb-ios26: {archive}')

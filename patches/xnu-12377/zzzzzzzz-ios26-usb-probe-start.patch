@@ -1,12 +1,14 @@
 diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
 --- a/bsd/kern/bsd_init.c
 +++ b/bsd/kern/bsd_init.c
-@@ -1134,6 +1134,11 @@
+@@ -1134,6 +1134,13 @@
  	extern void native_legacy_display_late_probe(void);
  	native_legacy_display_late_probe();
  #endif
-+	/* iOS 26 USB-only kernel: no display late probe to start the USB device probe. */
++	/* iOS 26 USB-only kernel: no display late probe; start backlight (WCD bus) then USB. */
 +	{
++		extern void sheng_backlight_probe(void);
++		sheng_backlight_probe();
 +		extern void uke_usb_probe(void);
 +		uke_usb_probe();
 +	}
