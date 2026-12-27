@@ -415,7 +415,7 @@ stubs.write_text('''// SPDX-License-Identifier: BSD-2-Clause-Patent
 extern "C" {
 WEAK void uke_video_probe(void) {}
 WEAK void native_dpu_probe(void) {}
-WEAK void uke_keyboard_probe(void) {}
+void uke_keyboard_probe(void) {}
 WEAK void native_keystore_probe(void) {}
 WEAK void native_hid_input_probe(void) {}
 WEAK void sheng_cpufreq_probe(void) {}
@@ -431,36 +431,36 @@ WEAK void uke_bluetooth_probe(void) {}
 WEAK void native_virtio_input_probe(void) {}
 WEAK void native_shared_window_probe(void) {}
 WEAK void native_qemu_metal_publish(void) {}
-WEAK int native_gpu_trace_enabled(void) { return 0; }
-WEAK void native_gpu_trace_record(uint32_t event, uint32_t pid, const uint64_t *values, uint32_t count) {
+int native_gpu_trace_enabled(void) { return 0; }
+void native_gpu_trace_record(uint32_t event, uint32_t pid, const uint64_t *values, uint32_t count) {
     (void)event; (void)pid; (void)values; (void)count;
 }
 WEAK uint32_t native_gpu_trace_snapshot(void *out, uint32_t bytes) { (void)out; (void)bytes; return 0; }
-WEAK bool native_adreno_fences(uint32_t *submitted, uint32_t *retired) {
+bool native_adreno_fences(uint32_t *submitted, uint32_t *retired) {
     if (submitted) *submitted = 0;
     if (retired) *retired = 0;
     return false;
 }
-WEAK bool native_adreno_fences_detail(uint32_t *a, uint32_t *b, uint32_t *c) {
+bool native_adreno_fences_detail(uint32_t *a, uint32_t *b, uint32_t *c) {
     (void)a; (void)b; (void)c; return false;
 }
-WEAK bool native_adreno_scanout_fences_detail(uint32_t *a, uint32_t *b, uint32_t *c, const uint32_t *d) {
+bool native_adreno_scanout_fences_detail(uint32_t *a, uint32_t *b, uint32_t *c, const uint32_t *d) {
     (void)a; (void)b; (void)c; (void)d; return false;
 }
-WEAK bool native_adreno_take_scanout_fence(uint32_t a, uint32_t b, uint32_t c, uint32_t d, void *fence) {
+bool native_adreno_take_scanout_fence(uint32_t a, uint32_t b, uint32_t c, uint32_t d, void *fence) {
     (void)a; (void)b; (void)c; (void)d; (void)fence; return false;
 }
-WEAK unsigned native_adreno_poll_scanout_fence(const void *fence) { (void)fence; return 0; }
-WEAK bool native_adreno_surface_fence(uint64_t first, uint64_t middle, uint64_t last, void *info) {
+unsigned native_adreno_poll_scanout_fence(const void *fence) { (void)fence; return 0; }
+bool native_adreno_surface_fence(uint64_t first, uint64_t middle, uint64_t last, void *info) {
     (void)first; (void)middle; (void)last; (void)info; return false;
 }
-WEAK void native_adreno_register_display_wake(void (*callback)(void *), void *ctx) {
+void native_adreno_register_display_wake(void (*callback)(void *), void *ctx) {
     (void)callback; (void)ctx;
 }
-WEAK void native_adreno_arm_display_watch(uint32_t r0, uint32_t r1, uint32_t global, bool useSurface) {
+void native_adreno_arm_display_watch(uint32_t r0, uint32_t r1, uint32_t global, bool useSurface) {
     (void)r0; (void)r1; (void)global; (void)useSurface;
 }
-WEAK void native_adreno_disarm_display_watch(void) {}
+void native_adreno_disarm_display_watch(void) {}
 }
 ''')
 compile_cpp(stubs, OUT / 'LegacyDisplayProbeStubs23.o')
