@@ -2288,6 +2288,30 @@
   "create_default_fb_surface": [
    "create_default_fb_surface",
    "Ev"
+  ],
+  "opaque213": [
+   "opaque213_6828",
+   "Ev"
+  ],
+  "opaque248": [
+   "opaque248_126523",
+   "Ev"
+  ],
+  "opaque254": [
+   "opaque254_140229",
+   "Ev"
+  ],
+  "opaque270": [
+   "opaque270_58509",
+   "Ev"
+  ],
+  "opaque271": [
+   "opaque271_28849",
+   "Ev"
+  ],
+  "supportedFrameInfo": [
+   "supportedFrameInfo_52491",
+   "EjPjPcS0_"
   ]
  },
  "bindings": {
