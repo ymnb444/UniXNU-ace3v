@@ -52,7 +52,6 @@ extern "C" int boot_flight_worker_stack(void *, uint64_t *, unsigned *, uint64_t
 extern "C" void *native_adreno_prepare_external(void *, uint32_t, const void *) { return nullptr; }
 extern "C" void native_adreno_finish_external(void *) {}
 extern "C" void native_adreno_log_publish_profiles(void) {}
-extern "C" void native_legacy_method_trace(void *, uint32_t, const void *, uint32_t, unsigned) {}
 extern "C" void sheng_cpufreq_poll(void) {}
 extern "C" unsigned sheng_cpufreq_snapshot(uint32_t *state_mhz, uint32_t *vote_mhz) { (void)state_mhz; (void)vote_mhz; return 0; }
 extern "C" void uke_trace_worker_status(void) {}
@@ -60,10 +59,9 @@ extern "C" void uke_gpu_export_start(void) {}
 extern "C" void uke_pencil_log_capture(void) {}
 extern "C" int sheng_boot_watchdog_policy(void *process, uint64_t scratch) { (void)process; (void)scratch; return 0; }
 
-/* The full iPadOS 27 display/GPU/touch archive normally provides these. The iOS 26
-   first-boot kernel intentionally omits that 24A446-ABI-bound archive until its
-   original-class fixtures are regenerated for the iPhone 17,2 cache; these zero
-   definitions satisfy UkeLastLog and the injected IOUserClient trace hooks. */
+/* The native-legacy-display 23F84 archive provides the legacy display counters and the
+   IOUserClient trace hook (build-native-legacy-display-23f84.py); these zero definitions
+   cover the other first-console counters UkeLastLog reads while their subsystems are absent. */
 extern "C" {
 volatile uint32_t native_touch_irq_stats[4];
 volatile uint32_t native_touch_doze[4];
@@ -114,10 +112,6 @@ volatile uint32_t native_adreno_sync_skips[2];
 volatile uint32_t native_adreno_preempt_nudges;
 volatile uint32_t native_adreno_preflight_ready;
 
-volatile uint32_t native_legacy_swapstat[16];
-volatile uint32_t native_legacy_scan_return[3];
-volatile uint64_t native_legacy_e1_stats[16];
-volatile uint64_t native_legacy_latch_stats[3];
 }
 ''')
 
