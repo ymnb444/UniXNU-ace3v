@@ -359,7 +359,6 @@ support.write_text('''// SPDX-License-Identifier: BSD-2-Clause-Patent
 #include <libkern/c++/OSNumber.h>
 extern "C" IOMemoryDescriptor *native_legacy_surface_descriptor(OSObject *);
 extern "C" OSObject *native_legacy_surface_create(OSObject *,void *,OSDictionary *);
-extern "C" IOReturn native_legacy_surface_allocate(OSObject *);
 extern "C" uint64_t native_legacy_surface_width(OSObject *),native_legacy_surface_height(OSObject *);
 extern "C" uint64_t native_legacy_surface_stride(OSObject *);
 extern "C" uint32_t native_legacy_surface_format(OSObject *),native_legacy_surface_planes(OSObject *);
@@ -382,14 +381,15 @@ extern "C" OSObject *native_legacy_default_surface_create(OSObject *root,uint32_
     OSObject *surface=valid?native_legacy_surface_create(root,nullptr,properties):nullptr;
     properties->release();
     if(!surface){printf("uke-fb: default surface factory failed\\n");return nullptr;}
-    IOReturn status=native_legacy_surface_allocate(surface);
+    // The create path applies all properties and owns the backing store: the display driver calls
+    // IOSurface::create(properties) and uses the result directly, so there is no separate allocate step.
     IOMemoryDescriptor *memory=native_legacy_surface_descriptor(surface);
-    valid=status==kIOReturnSuccess && memory && memory->getLength()>=bytes &&
+    valid=memory && memory->getLength()>=bytes &&
           native_legacy_surface_width(surface)==width && native_legacy_surface_height(surface)==height &&
           native_legacy_surface_stride(surface)==stride && native_legacy_surface_format(surface)==0x42475241 &&
           native_legacy_surface_planes(surface)==0;
-    printf("uke-fb: default surface %p status 0x%x valid %u %ux%u stride %llu bytes %llu\\n",
-           surface,status,valid,width,height,stride,bytes);
+    printf("uke-fb: default surface %p valid %u %ux%u stride %llu bytes %llu\\n",
+           surface,valid,width,height,stride,bytes);
     if(!valid){surface->release();return nullptr;}
     return surface;
 }
