@@ -229,6 +229,16 @@ if 'UKE: kickSwapQueue' not in _src:
     if _c in _src:
         _src = _src.replace(_c, _cr, 1)
         print('diag kickOnce branch injected', flush=True)
+    _d = '        OSObject *surface=nullptr;\n        memcpy(&surface,reinterpret_cast<const unsigned char *>(request)+kRequestSurfaces,sizeof(surface));\n        if(!surface) {\n'
+    _dr = '        OSObject *surface=nullptr;\n        memcpy(&surface,reinterpret_cast<const unsigned char *>(request)+kRequestSurfaces,sizeof(surface));\n        {static unsigned ukeDbgS; if(ukeDbgS<40){ukeDbgS++;printf("UKE: kickOnce surf=%p\\n",surface);}}\n        if(!surface) {\n'
+    if _d in _src:
+        _src = _src.replace(_d, _dr, 1)
+        print('diag surf injected', flush=True)
+    _e = '        if(!surface->metaCast("IOSurface"))return;\n'
+    _er = '        if(!surface->metaCast("IOSurface")){static unsigned ukeDbgMF; if(ukeDbgMF<20){ukeDbgMF++;printf("UKE: kickOnce meta-fail surf=%p\\n",surface);}return;}\n'
+    if _e in _src:
+        _src = _src.replace(_e, _er, 1)
+        print('diag metafail injected', flush=True)
     _nd.write_text(_src)
 print(run(['python3', ROOT / 'scripts/build-arm-driver.py', 'NativeLegacyDisplay'], text=True), end='')
 
