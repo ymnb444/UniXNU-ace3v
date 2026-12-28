@@ -212,18 +212,23 @@ header += f'}};\nstatic_assert(sizeof(IOMobileFramebufferLegacy)=={abi["instance
 (OUT / 'LegacyDisplayOffsets27.h').write_text(
     '// Generated from the reviewed 23F84 original-class fixture.\n#pragma once\n' +
     ''.join(f'#define UKE_DISPLAY_{key.upper()} {value}u\n' for key, value in D.items()))
-# split42 diagnostics: trace the swap kick path (temporary instrumentation).
+# split43 diagnostics: richer kick-path tracing (temporary).
 _nd = ROOT / 'drivers/GopFramebuffer/NativeLegacyDisplay.cpp'
 _src = _nd.read_text()
 if 'UKE: kickSwapQueue' not in _src:
     _a = '    void kickSwapQueue() override {\n        armVsync();'
     if _a in _src:
-        _src = _src.replace(_a, '    void kickSwapQueue() override {\n        {static unsigned ukeDbgKick; if(ukeDbgKick<16){ukeDbgKick++;printf("UKE: kickSwapQueue %u\\n",ukeDbgKick);}}\n        armVsync();', 1)
+        _src = _src.replace(_a, '    void kickSwapQueue() override {\n        {static unsigned ukeDbgKick; unsigned k=++ukeDbgKick; if(k<=60 || (k&63)==0)printf("UKE: kickSwapQueue %u\\n",k);}\n        armVsync();', 1)
         print('diag kickSwapQueue injected', flush=True)
     _b = '    void kickOnce() {\n'
     if _b in _src:
-        _src = _src.replace(_b, '    void kickOnce() {\n        {static unsigned ukeDbgOnce; if(ukeDbgOnce<16){ukeDbgOnce++;printf("UKE: kickOnce bfp=%d lpm=%d bm=%d prim=%d trans=%d\\n",(int)bootFlipPending,(int)logicalPM,bootMapping?1:0,(int)primary,(int)transferred);}}\n', 1)
+        _src = _src.replace(_b, '    void kickOnce() {\n        {static unsigned ukeDbgOnce; unsigned k=++ukeDbgOnce; if(k<=60)printf("UKE: kickOnce %u bfp=%d lpm=%d bm=%d prim=%d trans=%d\\n",k,(int)bootFlipPending,(int)logicalPM,bootMapping?1:0,(int)primary,(int)transferred);}\n', 1)
         print('diag kickOnce injected', flush=True)
+    _c = '        const OriginalLegacySwapRequest *request=pendingSwapRequest();\n        if(!request || !isValidated(request)){stat(4);return;}\n        if(presentNotDue(request))return;\n'
+    _cr = '        const OriginalLegacySwapRequest *request=pendingSwapRequest();\n        if(!request || !isValidated(request)){static unsigned ukeDbgR4; if(ukeDbgR4<30){ukeDbgR4++;printf("UKE: kickOnce req-miss req=%p valid=%d\\n",request,request?(int)isValidated(request):0);} stat(4);return;}\n        if(presentNotDue(request)){static unsigned ukeDbgDue; if(ukeDbgDue<30){ukeDbgDue++;printf("UKE: kickOnce notdue\\n");} return;}\n        {static unsigned ukeDbgGo; if(ukeDbgGo<30){ukeDbgGo++;printf("UKE: kickOnce go req=%p\\n",request);}}\n'
+    if _c in _src:
+        _src = _src.replace(_c, _cr, 1)
+        print('diag kickOnce branch injected', flush=True)
     _nd.write_text(_src)
 print(run(['python3', ROOT / 'scripts/build-arm-driver.py', 'NativeLegacyDisplay'], text=True), end='')
 
