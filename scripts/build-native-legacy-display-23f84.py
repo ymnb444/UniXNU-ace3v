@@ -319,6 +319,13 @@ if 'UKE: kickSwapQueue' not in _src:
     _spr = '                {static unsigned ukeDbgSs; if(ukeDbgSs<3){ukeDbgSs++;printf("UKE: swap surf %ux%u stride=%llu fmt=%08x planes=%u\\n",(unsigned)width,(unsigned)height,(unsigned long long)sourceStride,(unsigned)fourcc,(unsigned)planes);}}\n' + _sp
     if 'ukeDbgSs' not in _src and _sp in _src:
         _src = _src.replace(_sp, _spr, 1); print('diag surf-dump injected', flush=True)
+    # split51 diagnostics: coarse 40x40 ASCII sample of the first direct-flipped surface, to see what the panel actually shows.
+    _ap = '            if(slot>=0) {\n                if(phase1) {'
+    _apr = ('            if(slot>=0) {\n'
+            '                {static unsigned ukeDbgArt; if(ukeDbgArt<1 && memory && width>=64 && height>=64){ukeDbgArt++; const uint32_t GW=40,GH=40; for(uint32_t gy=0; gy<GH; ++gy){char line[64]; for(uint32_t gx=0; gx<GW; ++gx){uint32_t px=0; const uint64_t off=(uint64_t)((gy*2+1)*height)/(GH*2)*sourceStride + (uint64_t)((gx*2+1)*width)/(GW*2)*4; if(memory->readBytes(off,&px,4)!=4)px=0; const unsigned l=((px>>16)&255)+((px>>8)&255)+(px&255); line[gx]= l>96 ? \'#\' : \'.\';} line[GW]=0; printf("UKE PIC %s\\n", line);}}}\n'
+            '                if(phase1) {')
+    if 'ukeDbgArt' not in _src and _ap in _src:
+        _src = _src.replace(_ap, _apr, 1); print('diag pic-ascii injected', flush=True)
     _nd.write_text(_src)
 print(run(['python3', ROOT / 'scripts/build-arm-driver.py', 'NativeLegacyDisplay'], text=True), end='')
 
