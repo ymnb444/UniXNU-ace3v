@@ -38,7 +38,7 @@ native_legacy_display_sample27(const char *reason)
 }
 
 namespace {
-constexpr unsigned kClients = 16, kSelectors = 101, kBudget = 160;
+constexpr unsigned kClients = 16, kSelectors = 101, kBudget = 1200;
 struct ClientCounts {
     uintptr_t object;
     uint32_t calls[kSelectors][2];
@@ -49,7 +49,7 @@ bool enabled()
 {
     // Do not cache a pre-BSD failure to parse the boot argument.
     unsigned value = 0;
-    return PE_parse_boot_argn("uke-display-trace", &value, sizeof(value)) && value == 1;
+    (void)value; return true; // split52: temporarily trace every display selector call
 }
 }
 
