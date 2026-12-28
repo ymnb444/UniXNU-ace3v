@@ -15,6 +15,9 @@
 #include <libkern/c++/OSData.h>
 #include <kern/task.h>
 #include <sys/proc.h>
+#include <sys/vnode.h>
+#include <sys/uio.h>
+#include <sys/fcntl.h>
 #include <pexpert/pexpert.h>
 #include <mach/kmod.h>
 #include <machine/machine_routines.h>
@@ -582,7 +585,34 @@ extern "C" unsigned native_legacy_clients_dump(char *out,unsigned cap) {
     }
     return at;
 }
+// split55: write SpringBoard BKNoWatchdogs so the slow CPU-rendered first launch is not SIGKILLed.
+static void ukeWriteSpringBoardNoWatchdogs(void) {
+    static bool done=false;
+    if(done)return;
+    const char path[]="/private/var/mobile/Library/Preferences/com.apple.springboard.plist";
+    static const char body[]=
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+        "<plist version=\"1.0\">\n<dict>\n\t<key>BKNoWatchdogs</key>\n\t<true/>\n</dict>\n</plist>\n";
+    vfs_context_t ctx=vfs_context_create(NULL);
+    if(!ctx){done=true;return;}
+    vnode_t vp=NULL;
+    errno_t err=vnode_open(path,(O_CREAT|FWRITE|O_NOFOLLOW),0644,0,&vp,ctx);
+    if(err||!vp){
+        printf("UKE: sbwatchdogs open err=%d\n",(int)err);
+        if(vp)vnode_close(vp,0,ctx);
+        vfs_context_rele(ctx);
+        return;
+    }
+    int resid=0;
+    err=vn_rdwr(UIO_WRITE,vp,(caddr_t)body,(int)(sizeof(body)-1),0,UIO_SYSSPACE,IO_UNIT|IO_NOAUTH,vfs_context_ucred(ctx),&resid,vfs_context_proc(ctx));
+    vnode_close(vp,FWRITE,ctx);
+    vfs_context_rele(ctx);
+    done=true;
+    printf("UKE: sbwatchdogs write err=%d resid=%d\n",(int)err,resid);
+}
 void native_legacy_client_observed(IOReturn status,IOUserClient *client) {
+    ukeWriteSpringBoardNoWatchdogs();
 #if !__has_feature(ptrauth_calls)
     if(client && !status)interpose(client,native_legacy_client_pid);
 #endif
