@@ -239,6 +239,21 @@ if 'UKE: kickSwapQueue' not in _src:
     if _e in _src:
         _src = _src.replace(_e, _er, 1)
         print('diag metafail injected', flush=True)
+    _f = '            native_legacy_transfer_observed(kIOReturnNotReady,request,0);return;\n        }\n        // The diagnostic renderer repaints the page over the scanout until it is told the system owns the display; the GPU path needs that as much\n'
+    _fr = '            native_legacy_transfer_observed(kIOReturnNotReady,request,0);return;\n        }\n        {static unsigned ukeDbgPost; if(ukeDbgPost<20){ukeDbgPost++;printf("UKE: kickOnce post-cond directOn=%d gpuBypass=%d latch=%p\\n",(int)directOn,(int)gpuBypass,(void*)latchRequest);}}\n        // The diagnostic renderer repaints the page over the scanout until it is told the system owns the display; the GPU path needs that as much\n'
+    if _f in _src:
+        _src = _src.replace(_f, _fr, 1)
+        print('diag post-cond injected', flush=True)
+    _g = '        if(directOn && !half && !gpuBypass && !latchRequest) {\n            const int slot=directSlot(surface,memory);\n            if(!gpuWrote(request,slot>=0?&directSlots[slot]:nullptr,&pendingE1)) {transferred=true;return;}\n'
+    _gr = '        if(directOn && !half && !gpuBypass && !latchRequest) {\n            const int slot=directSlot(surface,memory);\n            {static unsigned ukeDbgDS; if(ukeDbgDS<10){ukeDbgDS++;printf("UKE: kickOnce direct slot=%d\\n",slot);}}\n            if(!gpuWrote(request,slot>=0?&directSlots[slot]:nullptr,&pendingE1)) {transferred=true;return;}\n'
+    if _g in _src:
+        _src = _src.replace(_g, _gr, 1)
+        print('diag direct-slot injected', flush=True)
+    _h = '        if(snapshotPin.deferFallbackKickIfActive())return;\n        if(!directToBoot())return;\n'
+    _hr = '        if(snapshotPin.deferFallbackKickIfActive()){static unsigned ukeDbgSP; if(ukeDbgSP<10){ukeDbgSP++;printf("UKE: kickOnce snap-pin defer\\n");} return;}\n        if(!directToBoot()){static unsigned ukeDbgDB; if(ukeDbgDB<10){ukeDbgDB++;printf("UKE: kickOnce directToBoot false\\n");} return;}\n'
+    if _h in _src:
+        _src = _src.replace(_h, _hr, 1)
+        print('diag snap/directToBoot injected', flush=True)
     _nd.write_text(_src)
 print(run(['python3', ROOT / 'scripts/build-arm-driver.py', 'NativeLegacyDisplay'], text=True), end='')
 
