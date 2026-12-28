@@ -208,6 +208,15 @@ for i in range(168, len(slots)):
     else:
         header += f' virtual __attribute__((deprecated("Unclassified ABI: never call from source"))) void opaque{i}();\n'
 header += f'}};\nstatic_assert(sizeof(IOMobileFramebufferLegacy)=={abi["instance_size"]},"Actual original instance extent");\n'
+# split47 diagnostics: why activateOnlyPendingSwap refuses (retireSwap false -> latch loop).
+_dh = str(D["head"]); _rn = str(R["next"])
+if 'UKE: actFail' not in header:
+    header = header.replace('if(!request || current || head!=request)return false;',
+        'if(!request || current || head!=request){static unsigned ukeDbgAF1; if(ukeDbgAF1<10){ukeDbgAF1++;printf("UKE: actFail1 req=%p cur=%p head=%p\\n",request,current,head);}return false;}')
+    header = header.replace('if(previous!=self+' + _dh + ')return false;',
+        'if(previous!=self+' + _dh + '){static unsigned ukeDbgAF2; if(ukeDbgAF2<10){ukeDbgAF2++;printf("UKE: actFail2 prev=%p want=%p\\n",previous,self+' + _dh + ');}return false;}')
+    header = header.replace('else if(tail!=bytes+' + _rn + ')return false;',
+        'else if(tail!=bytes+' + _rn + '){static unsigned ukeDbgAF3; if(ukeDbgAF3<10){ukeDbgAF3++;printf("UKE: actFail3 tail=%p want=%p\\n",tail,bytes+' + _rn + ');}return false;}')
 (OUT / 'OriginalLegacyFramebufferABI.h').write_text(header)
 (OUT / 'LegacyDisplayOffsets27.h').write_text(
     '// Generated from the reviewed 23F84 original-class fixture.\n#pragma once\n' +
