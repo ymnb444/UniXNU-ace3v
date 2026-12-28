@@ -218,7 +218,7 @@ _src = _nd.read_text()
 if 'UKE: kickSwapQueue' not in _src:
     _a = '    void kickSwapQueue() override {\n        armVsync();'
     if _a in _src:
-        _src = _src.replace(_a, '    void kickSwapQueue() override {\n        {static unsigned ukeDbgKick; unsigned k=++ukeDbgKick; if(k<=60 || (k&63)==0)printf("UKE: kickSwapQueue %u\\n",k);}\n        armVsync();', 1)
+        _src = _src.replace(_a, '    void kickSwapQueue() override {\n        {static unsigned ukeDbgKick; unsigned k=++ukeDbgKick; if(k<=12)printf("UKE: kickSwapQueue %u\\n",k);}\n        armVsync();', 1)
         print('diag kickSwapQueue injected', flush=True)
     _b = '    void kickOnce() {\n'
     if _b in _src:
