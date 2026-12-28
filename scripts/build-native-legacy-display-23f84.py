@@ -263,6 +263,44 @@ if 'UKE: kickSwapQueue' not in _src:
     if _h in _src:
         _src = _src.replace(_h, _hr, 1)
         print('diag snap/directToBoot injected', flush=True)
+    # split48 diagnostics: identify which callback resets transferred / re-kicks after direct flip; whether latchTick and retireSwap run.
+    if 'UKE: latchTick' not in _src:
+        _lt = '    void latchTick() {\n#if defined(NATIVE_LEGACY_EXTERNAL_DISPLAY)\n'
+        _ltr = '    void latchTick() {\n        {static unsigned ukeDbgLT; unsigned k=++ukeDbgLT; if(k<=12)printf("UKE: latchTick %u ext=%d req=%p\\n",k,(int)external,latchRequest);}\n#if defined(NATIVE_LEGACY_EXTERNAL_DISPLAY)\n'
+        if _lt in _src:
+            _src = _src.replace(_lt, _ltr, 1); print('diag latchTick injected', flush=True)
+        _rs = '    bool retireSwap(const OriginalLegacySwapRequest *request,bool force,uint64_t confirmedTime=0) {\n'
+        _rsr = _rs + '        {static unsigned ukeDbgRS; if(ukeDbgRS<12){ukeDbgRS++;printf("UKE: rsw force=%d req=%p\\n",(int)force,request);}}\n'
+        if _rs in _src:
+            _src = _src.replace(_rs, _rsr, 1); print('diag rsw injected', flush=True)
+        _vs = '        if(!latchRequest && !stagedRequest && !snapshotPin.hasDeferredRetire()) {\n            transferred=false;\n            kickSwapQueue();\n        }\n'
+        _vsr = '        if(!latchRequest && !stagedRequest && !snapshotPin.hasDeferredRetire()) {\n            {static unsigned ukeDbgVS; if(ukeDbgVS<12){ukeDbgVS++;printf("UKE: vsync unlock transfer\\n");}}\n            transferred=false;\n            kickSwapQueue();\n        }\n'
+        if _vs in _src:
+            _src = _src.replace(_vs, _vsr, 1); print('diag vsync injected', flush=True)
+        _fs = '            clearStaged();\n            transferred=false;\n            kickSwapQueue();\n            return;\n'
+        _fsr = '            clearStaged();\n            {static unsigned ukeDbgFS; if(ukeDbgFS<12){ukeDbgFS++;printf("UKE: flipStaged clear\\n");}}\n            transferred=false;\n            kickSwapQueue();\n            return;\n'
+        if _fs in _src:
+            _src = _src.replace(_fs, _fsr, 1); print('diag flipStaged injected', flush=True)
+        _ea = '                        d->transferred=false;\n                        d->timedKickDeferred=false;\n                        d->kickSwapQueue();\n'
+        _ear = '                        {static unsigned ukeDbgEA; if(ukeDbgEA<12){ukeDbgEA++;printf("UKE: pinEnd kick\\n");}}\n                        d->transferred=false;\n                        d->timedKickDeferred=false;\n                        d->kickSwapQueue();\n'
+        if _ea in _src:
+            _src = _src.replace(_ea, _ear, 1); print('diag endAction injected', flush=True)
+        _eb = '            } else if(rel.rekick && !d->transferred) {\n                d->kickSwapQueue();\n'
+        _ebr = '            } else if(rel.rekick && !d->transferred) {\n                {static unsigned ukeDbgEB; if(ukeDbgEB<12){ukeDbgEB++;printf("UKE: pinEnd rekick\\n");}}\n                d->kickSwapQueue();\n'
+        if _eb in _src:
+            _src = _src.replace(_eb, _ebr, 1); print('diag endAction rekick injected', flush=True)
+        _ft = '    void finishTransfer(const OriginalLegacySwapRequest *request,bool force=false,uint64_t confirmedTime=0) {\n'
+        _ftr = _ft + '        {static unsigned ukeDbgFT; if(ukeDbgFT<12){ukeDbgFT++;printf("UKE: finT force=%d req=%p\\n",(int)force,request);}}\n'
+        if _ft in _src:
+            _src = _src.replace(_ft, _ftr, 1); print('diag finishTransfer injected', flush=True)
+        _tk = '        if(timedKickDeferred){timedKickDeferred=false;kickSwapQueue();}\n'
+        _tkr = '        if(timedKickDeferred){static unsigned ukeDbgTK; if(ukeDbgTK<12){ukeDbgTK++;printf("UKE: timedKickDeferred kick\\n");} timedKickDeferred=false; kickSwapQueue();}\n'
+        if _tk in _src:
+            _src = _src.replace(_tk, _tkr, 1); print('diag timedKick injected', flush=True)
+        _lr = '        if(!retireSwap(request,!blank,confirmedTime))return;\n'
+        _lrr = '        {bool _ukeOk=retireSwap(request,!blank,confirmedTime); static unsigned ukeDbgLR; if(ukeDbgLR<12){ukeDbgLR++;printf("UKE: latch retire ok=%d\\n",(int)_ukeOk);} if(!_ukeOk)return;}\n'
+        if _lr in _src:
+            _src = _src.replace(_lr, _lrr, 1); print('diag latchRetire injected', flush=True)
     _nd.write_text(_src)
 print(run(['python3', ROOT / 'scripts/build-arm-driver.py', 'NativeLegacyDisplay'], text=True), end='')
 
