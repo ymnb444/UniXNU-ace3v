@@ -585,31 +585,47 @@ extern "C" unsigned native_legacy_clients_dump(char *out,unsigned cap) {
     }
     return at;
 }
-// split55: write SpringBoard BKNoWatchdogs so the slow CPU-rendered first launch is not SIGKILLed.
-static void ukeWriteSpringBoardNoWatchdogs(void) {
-    static bool done=false;
-    if(done)return;
-    const char path[]="/private/var/mobile/Library/Preferences/com.apple.springboard.plist";
-    static const char body[]=
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-        "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
-        "<plist version=\"1.0\">\n<dict>\n\t<key>BKNoWatchdogs</key>\n\t<true/>\n</dict>\n</plist>\n";
+// split56: HakiOS's exact preference keys (darwin26-boot.md): BKNoWatchdogs, FBLaunchWatchdogScale=20,
+// SBAutoLockTime=-1 (no auto-lock blanking) in com.apple.springboard; FBLaunchWatchdogScale=20 in com.apple.frontboard.
+static const char kUkeSpringBoardPlist[]=
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    "<plist version=\"1.0\">\n<dict>\n"
+    "\t<key>BKNoWatchdogs</key>\n\t<true/>\n"
+    "\t<key>FBLaunchWatchdogScale</key>\n\t<real>20</real>\n"
+    "\t<key>SBAutoLockTime</key>\n\t<integer>-1</integer>\n"
+    "\t<key>SBShowBatteryPercentage</key>\n\t<true/>\n"
+    "</dict>\n</plist>\n";
+static const char kUkeFrontBoardPlist[]=
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    "<plist version=\"1.0\">\n<dict>\n"
+    "\t<key>FBLaunchWatchdogScale</key>\n\t<real>20</real>\n"
+    "</dict>\n</plist>\n";
+static bool ukeWritePrefFile(const char *path,const char *body,unsigned len) {
     vfs_context_t ctx=vfs_context_create(NULL);
-    if(!ctx){done=true;return;}
+    if(!ctx)return false;
     vnode_t vp=NULL;
     errno_t err=vnode_open(path,(O_CREAT|FWRITE|O_NOFOLLOW),0644,0,&vp,ctx);
     if(err||!vp){
-        printf("UKE: sbwatchdogs open err=%d\n",(int)err);
+        printf("UKE: pref open %s err=%d\n",path,(int)err);
         if(vp)vnode_close(vp,0,ctx);
         vfs_context_rele(ctx);
-        return;
+        return false;
     }
     int resid=0;
-    err=vn_rdwr(UIO_WRITE,vp,(caddr_t)body,(int)(sizeof(body)-1),0,UIO_SYSSPACE,IO_UNIT|IO_NOAUTH,vfs_context_ucred(ctx),&resid,vfs_context_proc(ctx));
+    err=vn_rdwr(UIO_WRITE,vp,(caddr_t)body,(int)len,0,UIO_SYSSPACE,IO_UNIT|IO_NOAUTH,vfs_context_ucred(ctx),&resid,vfs_context_proc(ctx));
     vnode_close(vp,FWRITE,ctx);
     vfs_context_rele(ctx);
-    done=true;
-    printf("UKE: sbwatchdogs write err=%d resid=%d\n",(int)err,resid);
+    printf("UKE: pref write %s err=%d resid=%d\n",path,(int)err,resid);
+    return err==0 && resid==0;
+}
+static void ukeWriteSpringBoardNoWatchdogs(void) {
+    static bool done=false;
+    if(done)return;
+    const bool a=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.springboard.plist",kUkeSpringBoardPlist,(unsigned)(sizeof(kUkeSpringBoardPlist)-1));
+    const bool b=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.frontboard.plist",kUkeFrontBoardPlist,(unsigned)(sizeof(kUkeFrontBoardPlist)-1));
+    if(a&&b)done=true;
 }
 void native_legacy_client_observed(IOReturn status,IOUserClient *client) {
     ukeWriteSpringBoardNoWatchdogs();
