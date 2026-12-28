@@ -284,7 +284,7 @@ extern "C" unsigned native_legacy_prepare_report(char *out,unsigned cap) {
         native_legacy_prepare_retried,native_legacy_prepare_max_attempts,(unsigned long long)(native_legacy_prepare_wait_us/1000));
 }
 void native_legacy_swap_validation_observed(bool accepted,unsigned reason,const void *request,const void *surface) {
-    if(native_legacy_swap_validation_calls<128)
+    if(native_legacy_swap_validation_calls<8)
         printf("UKE: swap %u accepted=%u reason=%u surface=%p\n",
             native_legacy_swap_validation_calls+1,(unsigned)accepted,reason,surface);
     if(accepted)native_legacy_swap_stage(0);
