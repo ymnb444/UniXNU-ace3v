@@ -212,6 +212,19 @@ header += f'}};\nstatic_assert(sizeof(IOMobileFramebufferLegacy)=={abi["instance
 (OUT / 'LegacyDisplayOffsets27.h').write_text(
     '// Generated from the reviewed 23F84 original-class fixture.\n#pragma once\n' +
     ''.join(f'#define UKE_DISPLAY_{key.upper()} {value}u\n' for key, value in D.items()))
+# split42 diagnostics: trace the swap kick path (temporary instrumentation).
+_nd = ROOT / 'drivers/GopFramebuffer/NativeLegacyDisplay.cpp'
+_src = _nd.read_text()
+if 'UKE: kickSwapQueue' not in _src:
+    _a = '    void kickSwapQueue() override {\n        armVsync();'
+    if _a in _src:
+        _src = _src.replace(_a, '    void kickSwapQueue() override {\n        {static unsigned ukeDbgKick; if(ukeDbgKick<16){ukeDbgKick++;printf("UKE: kickSwapQueue %u\\n",ukeDbgKick);}}\n        armVsync();', 1)
+        print('diag kickSwapQueue injected', flush=True)
+    _b = '    void kickOnce() {\n'
+    if _b in _src:
+        _src = _src.replace(_b, '    void kickOnce() {\n        {static unsigned ukeDbgOnce; if(ukeDbgOnce<16){ukeDbgOnce++;printf("UKE: kickOnce bfp=%d lpm=%d bm=%d prim=%d trans=%d\\n",(int)bootFlipPending,(int)logicalPM,bootMapping?1:0,(int)primary,(int)transferred);}}\n', 1)
+        print('diag kickOnce injected', flush=True)
+    _nd.write_text(_src)
 print(run(['python3', ROOT / 'scripts/build-arm-driver.py', 'NativeLegacyDisplay'], text=True), end='')
 
 
