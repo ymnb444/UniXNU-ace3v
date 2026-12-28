@@ -306,7 +306,7 @@ if 'UKE: kickSwapQueue' not in _src:
     # Probe the hook once; if the surface fence query answers unknown, take the plain GOP path as the stub comment intends.
     _gw = '        if(!&native_adreno_surface_fence && !&native_adreno_fences_detail && !&native_adreno_fences) {\n'
     if 'ukeFenceProbe' not in _src and _gw in _src:
-        _gwr = ('        {static unsigned char ukeFenceProbe=0; if(!ukeFenceProbe){NativeAdrenoSurfaceFenceInfo _ukeTi; ukeFenceProbe=native_adreno_surface_fence(0,0,0,&_ukeTi)?1:2; printf("UKE: fence probe=%d\\n",(int)ukeFenceProbe);}}\n'
+        _gwr = ('        static unsigned char ukeFenceProbe=0; if(!ukeFenceProbe){NativeAdrenoSurfaceFenceInfo _ukeTi; ukeFenceProbe=native_adreno_surface_fence(0,0,0,&_ukeTi)?1:2; printf("UKE: fence probe=%d\\n",(int)ukeFenceProbe);}\n'
                 '        if(ukeFenceProbe==2 || (!&native_adreno_surface_fence && !&native_adreno_fences_detail && !&native_adreno_fences)) {\n')
         _src = _src.replace(_gw, _gwr, 1)
         print('fix gpuWrote fence probe injected', flush=True)
