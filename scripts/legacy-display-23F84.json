@@ -866,7 +866,7 @@
   ],
   [
    "0xfffffff00aecdd14",
-   "0x7dc3"
+   "0xbd70"
   ],
   [
    "0xfffffff009d474e0",
@@ -2310,7 +2310,7 @@
    "Ev"
   ],
   "supportedFrameInfo": [
-   "supportedFrameInfo_52491",
+   "supportedFrameInfo_36945",
    "EjPjPcS0_"
   ]
  },
@@ -2417,8 +2417,8 @@
    "evidence": "pure slot: the original vtable entry is __cxa_pure_virtual; every original call site of this slot authenticates with this discriminator"
   },
   "215": {
-   "diversity": "0x7dc3",
-   "evidence": "pure slot: the original vtable entry is __cxa_pure_virtual; every original call site of this slot authenticates with this discriminator"
+   "diversity": "0xbd70",
+   "evidence": "23F84 call site 0x9d35c44 (IOMobileFramebufferUserClient external method, slot offset 0x6b8, signature (uint32,uint32*,char*,uint32*)) authenticates with 0xbd70; the earlier 0x7dc3 did not occur anywhere in the 23F84 kernelcache (split40 panic)"
   },
   "248": {
    "diversity": "0xf329",
