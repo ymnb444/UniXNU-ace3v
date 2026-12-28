@@ -310,6 +310,15 @@ if 'UKE: kickSwapQueue' not in _src:
                 '        if(ukeFenceProbe==2 || (!&native_adreno_surface_fence && !&native_adreno_fences_detail && !&native_adreno_fences)) {\n')
         _src = _src.replace(_gw, _gwr, 1)
         print('fix gpuWrote fence probe injected', flush=True)
+    # split50 diagnostics: dump VIG0/1 + CTL0 state at direct flip, and the surface geometry, to see why the picture is sheared/squashed.
+    _fp = '        for(uint32_t pipe:pipes){mdp[(pipe+0x14)/4]=iova;mdp[(pipe+0x24)/4]=stride&0xffff;}\n'
+    _fpr = _fp + ('        {static unsigned ukeDbgDpu; if(ukeDbgDpu<3){ukeDbgDpu++; for(unsigned ukeI=0;ukeI<2;++ukeI){const uint32_t b=ukeI?kVig[1]:panelLeftPipe; printf("UKE: VIG%u size=%08x xy=%08x out=%08x outxy=%08x src0=%08x st0=%08x fmt=%08x unpack=%08x op=%08x ubwc=%08x fetch=%08x\\n",ukeI,(unsigned)mdp[(b+0x00)/4],(unsigned)mdp[(b+0x08)/4],(unsigned)mdp[(b+0x0c)/4],(unsigned)mdp[(b+0x10)/4],(unsigned)mdp[(b+0x14)/4],(unsigned)mdp[(b+0x24)/4],(unsigned)mdp[(b+0x30)/4],(unsigned)mdp[(b+0x34)/4],(unsigned)mdp[(b+0x38)/4],(unsigned)mdp[(b+0x44)/4],(unsigned)mdp[(b+0x48)/4]);} printf("UKE: CTL0 l0=%08x l1=%08x top=%08x flush=%08x\\n",(unsigned)mdp[(kPanelCtl+0x00)/4],(unsigned)mdp[(kPanelCtl+0x04)/4],(unsigned)mdp[(kPanelCtl+0x14)/4],(unsigned)mdp[kCtlFlush/4]);}}\n')
+    if 'ukeDbgDpu' not in _src and _fp in _src:
+        _src = _src.replace(_fp, _fpr, 1); print('diag dpu-dump injected', flush=True)
+    _sp = '                flip(directSlots[slot].iova,uint32_t(sourceStride));directBoot=false;\n'
+    _spr = '                {static unsigned ukeDbgSs; if(ukeDbgSs<3){ukeDbgSs++;printf("UKE: swap surf %ux%u stride=%llu fmt=%08x planes=%u\\n",(unsigned)width,(unsigned)height,(unsigned long long)sourceStride,(unsigned)fourcc,(unsigned)planes);}}\n' + _sp
+    if 'ukeDbgSs' not in _src and _sp in _src:
+        _src = _src.replace(_sp, _spr, 1); print('diag surf-dump injected', flush=True)
     _nd.write_text(_src)
 print(run(['python3', ROOT / 'scripts/build-arm-driver.py', 'NativeLegacyDisplay'], text=True), end='')
 
