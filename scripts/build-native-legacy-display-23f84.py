@@ -227,78 +227,78 @@ _src = _nd.read_text()
 if 'UKE: kickSwapQueue' not in _src:
     _a = '    void kickSwapQueue() override {\n        armVsync();'
     if _a in _src:
-        _src = _src.replace(_a, '    void kickSwapQueue() override {\n        {static unsigned ukeDbgKick; unsigned k=++ukeDbgKick; if(k<=12)printf("UKE: kickSwapQueue %u\\n",k);}\n        armVsync();', 1)
+        _src = _src.replace(_a, '    void kickSwapQueue() override {\n        {static unsigned ukeDbgKick; unsigned k=++ukeDbgKick; if(k<=60)printf("UKE: kickSwapQueue %u\\n",k);}\n        armVsync();', 1)
         print('diag kickSwapQueue injected', flush=True)
     _b = '    void kickOnce() {\n'
     if _b in _src:
-        _src = _src.replace(_b, '    void kickOnce() {\n        {static unsigned ukeDbgOnce; unsigned k=++ukeDbgOnce; if(k<=60)printf("UKE: kickOnce %u bfp=%d lpm=%d bm=%d prim=%d trans=%d\\n",k,(int)bootFlipPending,(int)logicalPM,bootMapping?1:0,(int)primary,(int)transferred);}\n', 1)
+        _src = _src.replace(_b, '    void kickOnce() {\n        {static unsigned ukeDbgOnce; unsigned k=++ukeDbgOnce; if(k<=200)printf("UKE: kickOnce %u bfp=%d lpm=%d bm=%d prim=%d trans=%d\\n",k,(int)bootFlipPending,(int)logicalPM,bootMapping?1:0,(int)primary,(int)transferred);}\n', 1)
         print('diag kickOnce injected', flush=True)
     _c = '        const OriginalLegacySwapRequest *request=pendingSwapRequest();\n        if(!request || !isValidated(request)){stat(4);return;}\n        if(presentNotDue(request))return;\n'
-    _cr = '        const OriginalLegacySwapRequest *request=pendingSwapRequest();\n        if(!request || !isValidated(request)){static unsigned ukeDbgR4; if(ukeDbgR4<30){ukeDbgR4++;printf("UKE: kickOnce req-miss req=%p valid=%d\\n",request,request?(int)isValidated(request):0);} stat(4);return;}\n        if(presentNotDue(request)){static unsigned ukeDbgDue; if(ukeDbgDue<30){ukeDbgDue++;printf("UKE: kickOnce notdue\\n");} return;}\n        {static unsigned ukeDbgGo; if(ukeDbgGo<30){ukeDbgGo++;printf("UKE: kickOnce go req=%p\\n",request);}}\n'
+    _cr = '        const OriginalLegacySwapRequest *request=pendingSwapRequest();\n        if(!request || !isValidated(request)){static unsigned ukeDbgR4; if(ukeDbgR4<60){ukeDbgR4++;printf("UKE: kickOnce req-miss req=%p valid=%d\\n",request,request?(int)isValidated(request):0);} stat(4);return;}\n        if(presentNotDue(request)){static unsigned ukeDbgDue; if(ukeDbgDue<30){ukeDbgDue++;printf("UKE: kickOnce notdue\\n");} return;}\n        {static unsigned ukeDbgGo; if(ukeDbgGo<30){ukeDbgGo++;printf("UKE: kickOnce go req=%p\\n",request);}}\n'
     if _c in _src:
         _src = _src.replace(_c, _cr, 1)
         print('diag kickOnce branch injected', flush=True)
     _d = '        OSObject *surface=nullptr;\n        memcpy(&surface,reinterpret_cast<const unsigned char *>(request)+kRequestSurfaces,sizeof(surface));\n        if(!surface) {\n'
-    _dr = '        OSObject *surface=nullptr;\n        memcpy(&surface,reinterpret_cast<const unsigned char *>(request)+kRequestSurfaces,sizeof(surface));\n        {static unsigned ukeDbgS; if(ukeDbgS<40){ukeDbgS++;printf("UKE: kickOnce surf=%p\\n",surface);}}\n        if(!surface) {\n'
+    _dr = '        OSObject *surface=nullptr;\n        memcpy(&surface,reinterpret_cast<const unsigned char *>(request)+kRequestSurfaces,sizeof(surface));\n        {static unsigned ukeDbgS; if(ukeDbgS<100){ukeDbgS++;printf("UKE: kickOnce surf=%p\\n",surface);}}\n        if(!surface) {\n'
     if _d in _src:
         _src = _src.replace(_d, _dr, 1)
         print('diag surf injected', flush=True)
     _e = '        if(!surface->metaCast("IOSurface"))return;\n'
-    _er = '        if(!surface->metaCast("IOSurface")){static unsigned ukeDbgMF; if(ukeDbgMF<20){ukeDbgMF++;printf("UKE: kickOnce meta-fail surf=%p\\n",surface);}return;}\n'
+    _er = '        if(!surface->metaCast("IOSurface")){static unsigned ukeDbgMF; if(ukeDbgMF<30){ukeDbgMF++;printf("UKE: kickOnce meta-fail surf=%p\\n",surface);}return;}\n'
     if _e in _src:
         _src = _src.replace(_e, _er, 1)
         print('diag metafail injected', flush=True)
     _f = '            native_legacy_transfer_observed(kIOReturnNotReady,request,0);return;\n        }\n        // The diagnostic renderer repaints the page over the scanout until it is told the system owns the display; the GPU path needs that as much\n'
-    _fr = '            native_legacy_transfer_observed(kIOReturnNotReady,request,0);return;\n        }\n        {static unsigned ukeDbgPost; if(ukeDbgPost<20){ukeDbgPost++;printf("UKE: kickOnce post-cond directOn=%d gpuBypass=%d latch=%p\\n",(int)directOn,(int)gpuBypass,(void*)latchRequest);}}\n        // The diagnostic renderer repaints the page over the scanout until it is told the system owns the display; the GPU path needs that as much\n'
+    _fr = '            native_legacy_transfer_observed(kIOReturnNotReady,request,0);return;\n        }\n        {static unsigned ukeDbgPost; if(ukeDbgPost<60){ukeDbgPost++;printf("UKE: kickOnce post-cond directOn=%d gpuBypass=%d latch=%p\\n",(int)directOn,(int)gpuBypass,(void*)latchRequest);}}\n        // The diagnostic renderer repaints the page over the scanout until it is told the system owns the display; the GPU path needs that as much\n'
     if _f in _src:
         _src = _src.replace(_f, _fr, 1)
         print('diag post-cond injected', flush=True)
     _g = '        if(directOn && !half && !gpuBypass && !latchRequest) {\n            const int slot=directSlot(surface,memory);\n            if(!gpuWrote(request,slot>=0?&directSlots[slot]:nullptr,&pendingE1)) {transferred=true;return;}\n'
-    _gr = '        if(directOn && !half && !gpuBypass && !latchRequest) {\n            const int slot=directSlot(surface,memory);\n            {static unsigned ukeDbgDS; if(ukeDbgDS<10){ukeDbgDS++;printf("UKE: kickOnce direct slot=%d\\n",slot);}}\n            if(!gpuWrote(request,slot>=0?&directSlots[slot]:nullptr,&pendingE1)) {transferred=true;return;}\n'
+    _gr = '        if(directOn && !half && !gpuBypass && !latchRequest) {\n            const int slot=directSlot(surface,memory);\n            {static unsigned ukeDbgDS; if(ukeDbgDS<30){ukeDbgDS++;printf("UKE: kickOnce direct slot=%d\\n",slot);}}\n            if(!gpuWrote(request,slot>=0?&directSlots[slot]:nullptr,&pendingE1)) {transferred=true;return;}\n'
     if _g in _src:
         _src = _src.replace(_g, _gr, 1)
         print('diag direct-slot injected', flush=True)
     _h = '        if(snapshotPin.deferFallbackKickIfActive())return;\n        if(!directToBoot())return;\n'
-    _hr = '        if(snapshotPin.deferFallbackKickIfActive()){static unsigned ukeDbgSP; if(ukeDbgSP<10){ukeDbgSP++;printf("UKE: kickOnce snap-pin defer\\n");} return;}\n        if(!directToBoot()){static unsigned ukeDbgDB; if(ukeDbgDB<10){ukeDbgDB++;printf("UKE: kickOnce directToBoot false\\n");} return;}\n'
+    _hr = '        if(snapshotPin.deferFallbackKickIfActive()){static unsigned ukeDbgSP; if(ukeDbgSP<30){ukeDbgSP++;printf("UKE: kickOnce snap-pin defer\\n");} return;}\n        if(!directToBoot()){static unsigned ukeDbgDB; if(ukeDbgDB<30){ukeDbgDB++;printf("UKE: kickOnce directToBoot false\\n");} return;}\n'
     if _h in _src:
         _src = _src.replace(_h, _hr, 1)
         print('diag snap/directToBoot injected', flush=True)
     # split48 diagnostics: identify which callback resets transferred / re-kicks after direct flip; whether latchTick and retireSwap run.
     if 'UKE: latchTick' not in _src:
         _lt = '    void latchTick() {\n#if defined(NATIVE_LEGACY_EXTERNAL_DISPLAY)\n'
-        _ltr = '    void latchTick() {\n        {static unsigned ukeDbgLT; unsigned k=++ukeDbgLT; if(k<=12)printf("UKE: latchTick %u ext=%d req=%p\\n",k,(int)external,latchRequest);}\n#if defined(NATIVE_LEGACY_EXTERNAL_DISPLAY)\n'
+        _ltr = '    void latchTick() {\n        {static unsigned ukeDbgLT; unsigned k=++ukeDbgLT; if(k<=40)printf("UKE: latchTick %u ext=%d req=%p\\n",k,(int)external,latchRequest);}\n#if defined(NATIVE_LEGACY_EXTERNAL_DISPLAY)\n'
         if _lt in _src:
             _src = _src.replace(_lt, _ltr, 1); print('diag latchTick injected', flush=True)
         _rs = '    bool retireSwap(const OriginalLegacySwapRequest *request,bool force,uint64_t confirmedTime=0) {\n'
-        _rsr = _rs + '        {static unsigned ukeDbgRS; if(ukeDbgRS<12){ukeDbgRS++;printf("UKE: rsw force=%d req=%p\\n",(int)force,request);}}\n'
+        _rsr = _rs + '        {static unsigned ukeDbgRS; if(ukeDbgRS<60){ukeDbgRS++;printf("UKE: rsw force=%d req=%p\\n",(int)force,request);}}\n'
         if _rs in _src:
             _src = _src.replace(_rs, _rsr, 1); print('diag rsw injected', flush=True)
         _vs = '        if(!latchRequest && !stagedRequest && !snapshotPin.hasDeferredRetire()) {\n            transferred=false;\n            kickSwapQueue();\n        }\n'
-        _vsr = '        if(!latchRequest && !stagedRequest && !snapshotPin.hasDeferredRetire()) {\n            {static unsigned ukeDbgVS; if(ukeDbgVS<12){ukeDbgVS++;printf("UKE: vsync unlock transfer\\n");}}\n            transferred=false;\n            kickSwapQueue();\n        }\n'
+        _vsr = '        if(!latchRequest && !stagedRequest && !snapshotPin.hasDeferredRetire()) {\n            {static unsigned ukeDbgVS; if(ukeDbgVS<40){ukeDbgVS++;printf("UKE: vsync unlock transfer\\n");}}\n            transferred=false;\n            kickSwapQueue();\n        }\n'
         if _vs in _src:
             _src = _src.replace(_vs, _vsr, 1); print('diag vsync injected', flush=True)
         _fs = '            clearStaged();\n            transferred=false;\n            kickSwapQueue();\n            return;\n'
-        _fsr = '            clearStaged();\n            {static unsigned ukeDbgFS; if(ukeDbgFS<12){ukeDbgFS++;printf("UKE: flipStaged clear\\n");}}\n            transferred=false;\n            kickSwapQueue();\n            return;\n'
+        _fsr = '            clearStaged();\n            {static unsigned ukeDbgFS; if(ukeDbgFS<20){ukeDbgFS++;printf("UKE: flipStaged clear\\n");}}\n            transferred=false;\n            kickSwapQueue();\n            return;\n'
         if _fs in _src:
             _src = _src.replace(_fs, _fsr, 1); print('diag flipStaged injected', flush=True)
         _ea = '                        d->transferred=false;\n                        d->timedKickDeferred=false;\n                        d->kickSwapQueue();\n'
-        _ear = '                        {static unsigned ukeDbgEA; if(ukeDbgEA<12){ukeDbgEA++;printf("UKE: pinEnd kick\\n");}}\n                        d->transferred=false;\n                        d->timedKickDeferred=false;\n                        d->kickSwapQueue();\n'
+        _ear = '                        {static unsigned ukeDbgEA; if(ukeDbgEA<20){ukeDbgEA++;printf("UKE: pinEnd kick\\n");}}\n                        d->transferred=false;\n                        d->timedKickDeferred=false;\n                        d->kickSwapQueue();\n'
         if _ea in _src:
             _src = _src.replace(_ea, _ear, 1); print('diag endAction injected', flush=True)
         _eb = '            } else if(rel.rekick && !d->transferred) {\n                d->kickSwapQueue();\n'
-        _ebr = '            } else if(rel.rekick && !d->transferred) {\n                {static unsigned ukeDbgEB; if(ukeDbgEB<12){ukeDbgEB++;printf("UKE: pinEnd rekick\\n");}}\n                d->kickSwapQueue();\n'
+        _ebr = '            } else if(rel.rekick && !d->transferred) {\n                {static unsigned ukeDbgEB; if(ukeDbgEB<20){ukeDbgEB++;printf("UKE: pinEnd rekick\\n");}}\n                d->kickSwapQueue();\n'
         if _eb in _src:
             _src = _src.replace(_eb, _ebr, 1); print('diag endAction rekick injected', flush=True)
         _ft = '    void finishTransfer(const OriginalLegacySwapRequest *request,bool force=false,uint64_t confirmedTime=0) {\n'
-        _ftr = _ft + '        {static unsigned ukeDbgFT; if(ukeDbgFT<12){ukeDbgFT++;printf("UKE: finT force=%d req=%p\\n",(int)force,request);}}\n'
+        _ftr = _ft + '        {static unsigned ukeDbgFT; if(ukeDbgFT<20){ukeDbgFT++;printf("UKE: finT force=%d req=%p\\n",(int)force,request);}}\n'
         if _ft in _src:
             _src = _src.replace(_ft, _ftr, 1); print('diag finishTransfer injected', flush=True)
         _tk = '        if(timedKickDeferred){timedKickDeferred=false;kickSwapQueue();}\n'
-        _tkr = '        if(timedKickDeferred){static unsigned ukeDbgTK; if(ukeDbgTK<12){ukeDbgTK++;printf("UKE: timedKickDeferred kick\\n");} timedKickDeferred=false; kickSwapQueue();}\n'
+        _tkr = '        if(timedKickDeferred){static unsigned ukeDbgTK; if(ukeDbgTK<20){ukeDbgTK++;printf("UKE: timedKickDeferred kick\\n");} timedKickDeferred=false; kickSwapQueue();}\n'
         if _tk in _src:
             _src = _src.replace(_tk, _tkr, 1); print('diag timedKick injected', flush=True)
         _lr = '        if(!retireSwap(request,!blank,confirmedTime))return;\n'
-        _lrr = '        {bool _ukeOk=retireSwap(request,!blank,confirmedTime); static unsigned ukeDbgLR; if(ukeDbgLR<12){ukeDbgLR++;printf("UKE: latch retire ok=%d\\n",(int)_ukeOk);} if(!_ukeOk)return;}\n'
+        _lrr = '        {bool _ukeOk=retireSwap(request,!blank,confirmedTime); static unsigned ukeDbgLR; if(ukeDbgLR<60){ukeDbgLR++;printf("UKE: latch retire ok=%d\\n",(int)_ukeOk);} if(!_ukeOk)return;}\n'
         if _lr in _src:
             _src = _src.replace(_lr, _lrr, 1); print('diag latchRetire injected', flush=True)
     # split49 fix: this kernel's Adreno fence hooks are stubs (always return false = "absent"), but gpuWrote's address check
