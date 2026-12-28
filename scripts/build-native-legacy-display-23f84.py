@@ -301,6 +301,15 @@ if 'UKE: kickSwapQueue' not in _src:
         _lrr = '        {bool _ukeOk=retireSwap(request,!blank,confirmedTime); static unsigned ukeDbgLR; if(ukeDbgLR<12){ukeDbgLR++;printf("UKE: latch retire ok=%d\\n",(int)_ukeOk);} if(!_ukeOk)return;}\n'
         if _lr in _src:
             _src = _src.replace(_lr, _lrr, 1); print('diag latchRetire injected', flush=True)
+    # split49 fix: this kernel's Adreno fence hooks are stubs (always return false = "absent"), but gpuWrote's address check
+    # treats them as linked -> fence never "ready" -> transferred toggles every vsync, flip never latches (the 2M-kick loop).
+    # Probe the hook once; if the surface fence query answers unknown, take the plain GOP path as the stub comment intends.
+    _gw = '        if(!&native_adreno_surface_fence && !&native_adreno_fences_detail && !&native_adreno_fences) {\n'
+    if 'ukeFenceProbe' not in _src and _gw in _src:
+        _gwr = ('        {static unsigned char ukeFenceProbe=0; if(!ukeFenceProbe){NativeAdrenoSurfaceFenceInfo _ukeTi; ukeFenceProbe=native_adreno_surface_fence(0,0,0,&_ukeTi)?1:2; printf("UKE: fence probe=%d\\n",(int)ukeFenceProbe);}}\n'
+                '        if(ukeFenceProbe==2 || (!&native_adreno_surface_fence && !&native_adreno_fences_detail && !&native_adreno_fences)) {\n')
+        _src = _src.replace(_gw, _gwr, 1)
+        print('fix gpuWrote fence probe injected', flush=True)
     _nd.write_text(_src)
 print(run(['python3', ROOT / 'scripts/build-arm-driver.py', 'NativeLegacyDisplay'], text=True), end='')
 
