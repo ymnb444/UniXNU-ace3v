@@ -15,6 +15,7 @@
 #include <libkern/c++/OSData.h>
 #include <kern/task.h>
 #include <kern/thread.h>
+#include <kern/queue.h>
 #include <sys/proc.h>
 #include <sys/vnode.h>
 #include <sys/uio.h>
@@ -707,6 +708,27 @@ static void ukeTaskCpuTicks(int pid,uint64_t *user,uint64_t *system) {
     }
     proc_rele(p);
 }
+// split64: dump SpringBoard/backboardd threads' wait_event to see what they are blocked on.
+static void ukeTaskThreadsDump(int pid,const char *tag) {
+    proc_t p=proc_find(pid);
+    if(!p)return;
+    task_t t=proc_get_task_raw(p);
+    if(!t){proc_rele(p);return;}
+    task_lock(t);
+    unsigned n=0;
+    thread_t th=(thread_t)queue_first(&t->threads);
+    while(!queue_end(&t->threads,(queue_entry_t)th) && n<20){
+        printf("UKE TH %s id=%llu we=%llx wq=%llx wr=%d\n",tag,
+            (unsigned long long)th->thread_id,
+            (unsigned long long)th->wait_event,
+            (unsigned long long)(uintptr_t)th->waitq,
+            (int)th->wait_result);
+        th=(thread_t)queue_next(&th->task_threads);
+        n++;
+    }
+    task_unlock(t);
+    proc_rele(p);
+}
 static void ukePrefsThread(void *arg,wait_result_t) {
     (void)arg;
     for(unsigned i=0;i<3000;++i) {
@@ -724,6 +746,12 @@ static void ukePrefsThread(void *arg,wait_result_t) {
         printf("UKE CPU 30s: sb=%llu/%llu bb=%llu/%llu ticks\n",
             (unsigned long long)du,(unsigned long long)ds,(unsigned long long)pbu,(unsigned long long)pbs);
         lu=u;ls=s;lbu=bu;lbs=bs;
+        static unsigned sample_no=0;
+        ++sample_no;
+        if(sample_no==4||sample_no==10||sample_no==18){
+            ukeTaskThreadsDump(28,"sb");
+            ukeTaskThreadsDump(62,"bb");
+        }
     }
 }
 static void ukePrefsThreadStart(void) {
