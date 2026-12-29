@@ -14,6 +14,7 @@
 #include <libkern/c++/OSSerialize.h>
 #include <libkern/c++/OSData.h>
 #include <kern/task.h>
+#include <kern/thread.h>
 #include <sys/proc.h>
 #include <sys/vnode.h>
 #include <sys/uio.h>
@@ -620,12 +621,29 @@ static bool ukeWritePrefFile(const char *path,const char *body,unsigned len) {
     printf("UKE: pref write %s err=%d resid=%d\n",path,(int)err,resid);
     return err==0 && resid==0;
 }
+static bool ukePrefsDone=false;
 static void ukeWriteSpringBoardNoWatchdogs(void) {
-    static bool done=false;
-    if(done)return;
+    if(ukePrefsDone)return;
     const bool a=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.springboard.plist",kUkeSpringBoardPlist,(unsigned)(sizeof(kUkeSpringBoardPlist)-1));
     const bool b=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.frontboard.plist",kUkeFrontBoardPlist,(unsigned)(sizeof(kUkeFrontBoardPlist)-1));
-    if(a&&b)done=true;
+    if(a&&b)ukePrefsDone=true;
+}
+// split57: retry from a kernel thread starting at probe time so the plists land the moment OwnerData is mounted,
+// long before launchd/cfprefsd/SpringBoard read preferences.
+static void ukePrefsThread(void *arg,wait_result_t) {
+    (void)arg;
+    for(unsigned i=0;i<3000;++i) {
+        ukeWriteSpringBoardNoWatchdogs();
+        if(ukePrefsDone)break;
+        IOSleep(200);
+    }
+}
+static void ukePrefsThreadStart(void) {
+    static bool started=false;
+    if(started)return;
+    started=true;
+    thread_t th=NULL;
+    if(kernel_thread_start(ukePrefsThread,NULL,&th)!=KERN_SUCCESS)started=false;
 }
 void native_legacy_client_observed(IOReturn status,IOUserClient *client) {
     ukeWriteSpringBoardNoWatchdogs();
@@ -720,6 +738,7 @@ void native_legacy_display_probe(void) {
     // reach this boot-thread entry. Run class constructors only once; a second
     // postModLoad would attempt to register the same metaclasses again.
     if(native_legacy_stage)return;
+    ukePrefsThreadStart();
     native_legacy_stage=1;void *handle=ukeClassBegin(g_kernel_kmod_info.name);
     if(!handle){native_legacy_display_checkpoint();return;}
     native_legacy_display_static_init();native_gop_presenter_static_init();native_legacy_meta_status=ukeClassEnd(handle);
