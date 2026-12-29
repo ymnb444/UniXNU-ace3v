@@ -379,6 +379,8 @@ kernel_args = [
   "sheng-cpufreq=4",
   # split62: liveactivitiesd crash-loops (34 exceptions, 800+ lines of register dumps per boot); dump only backboardd/chronod.
   "sheng-exc-name=backboardd,chronod",
+  # split62 diag: trace display IOUserClient selectors (which client calls what, result) - find where SpringBoard stops.
+  "uke-display-trace=1",
   "armcpu-spi-ipi=1",
   "-no_slto_panic",
   "offline-mobile-graphics-load=1",
