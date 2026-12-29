@@ -597,6 +597,9 @@ static const char kUkeSpringBoardPlist[]=
     "\t<key>FBLaunchWatchdogScale</key>\n\t<real>20</real>\n"
     "\t<key>SBAutoLockTime</key>\n\t<integer>-1</integer>\n"
     "\t<key>SBShowBatteryPercentage</key>\n\t<true/>\n"
+    "\t<key>SBDisableAutoDim</key>\n\t<true/>\n"
+    "\t<key>SBDontDimOrLockOnAC</key>\n\t<true/>\n"
+    "\t<key>SBDisableIdleSleep</key>\n\t<true/>\n"
     "</dict>\n</plist>\n";
 static const char kUkeFrontBoardPlist[]=
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
@@ -604,6 +607,33 @@ static const char kUkeFrontBoardPlist[]=
     "<plist version=\"1.0\">\n<dict>\n"
     "\t<key>FBDisableWatchdog</key>\n\t<true/>\n"
     "\t<key>FBLaunchWatchdogScale</key>\n\t<real>20</real>\n"
+    "</dict>\n</plist>\n";
+static const char kUkePurpleBuddyPlist[]=
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    "<plist version=\"1.0\">\n<dict>\n"
+    "\t<key>SetupDone</key>\n\t<true/>\n"
+    "\t<key>SetupFinishedAllSteps</key>\n\t<true/>\n"
+    "\t<key>SetupVersion</key>\n\t<integer>11</integer>\n"
+    "\t<key>daemonizeNeedsToRun</key>\n\t<false/>\n"
+    "</dict>\n</plist>\n";
+static const char kUkePurpleBuddyNotBackedUpPlist[]=
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    "<plist version=\"1.0\">\n<dict>\n"
+    "\t<key>ShouldRunDiagnosticsMiniBuddy</key>\n\t<false/>\n"
+    "\t<key>ShouldRunHSA2MiniBuddy</key>\n\t<false/>\n"
+    "\t<key>ShouldRunKeychainSyncMiniBuddy</key>\n\t<false/>\n"
+    "\t<key>ShouldRunMesaMiniBuddy</key>\n\t<false/>\n"
+    "\t<key>ShouldRunPaymentMiniBuddy</key>\n\t<false/>\n"
+    "\t<key>ShouldRunStandardMiniBuddy</key>\n\t<false/>\n"
+    "\t<key>SilentICDPUpgrade</key>\n\t<false/>\n"
+    "</dict>\n</plist>\n";
+static const char kUkeManagedConfigurationPlist[]=
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    "<plist version=\"1.0\">\n<dict>\n"
+    "\t<key>LockdownActivationIndicatesCloudConfigurationAvailable</key>\n\t<false/>\n"
     "</dict>\n</plist>\n";
 static bool ukeWritePrefFile(const char *path,const char *body,unsigned len) {
     vfs_context_t ctx=vfs_context_create(NULL);
@@ -634,7 +664,10 @@ static void ukeWriteSpringBoardNoWatchdogs(void) {
     if(ukePrefsDone)return;
     const bool a=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.springboard.plist",kUkeSpringBoardPlist,(unsigned)(sizeof(kUkeSpringBoardPlist)-1));
     const bool b=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.frontboard.plist",kUkeFrontBoardPlist,(unsigned)(sizeof(kUkeFrontBoardPlist)-1));
-    if(a&&b)ukePrefsDone=true;
+    const bool c=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.purplebuddy.plist",kUkePurpleBuddyPlist,(unsigned)(sizeof(kUkePurpleBuddyPlist)-1));
+    const bool d=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.purplebuddy.notbackedup.plist",kUkePurpleBuddyNotBackedUpPlist,(unsigned)(sizeof(kUkePurpleBuddyNotBackedUpPlist)-1));
+    const bool e=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.managedconfiguration.notbackedup.plist",kUkeManagedConfigurationPlist,(unsigned)(sizeof(kUkeManagedConfigurationPlist)-1));
+    if(a&&b&&c&&d&&e)ukePrefsDone=true;
 }
 // split57: retry from a kernel thread starting at probe time so the plists land the moment OwnerData is mounted,
 // long before launchd/cfprefsd/SpringBoard read preferences.
