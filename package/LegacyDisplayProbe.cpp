@@ -645,6 +645,16 @@ static const char kUkeMigrationPlist[]=
     "\t\t<key>buildVersion</key>\n\t\t<string>23F84</string>\n"
     "\t</dict>\n"
     "</dict>\n</plist>\n";
+// split63: offload software CoreAnimation: reduce motion + reduce transparency.
+static const char kUkeAccessibilityPlist[]=
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    "<plist version=\"1.0\">\n<dict>\n"
+    "\t<key>ReduceMotionEnabled</key>\n\t<true/>\n"
+    "\t<key>ReduceTransparency</key>\n\t<true/>\n"
+    "\t<key>ReduceTransparencyEnabled</key>\n\t<true/>\n"
+    "\t<key>ReduceMotionAutoplayMessagesEffects</key>\n\t<true/>\n"
+    "</dict>\n</plist>\n";
 static bool ukeWritePrefFile(const char *path,const char *body,unsigned len) {
     vfs_context_t ctx=vfs_context_create(NULL);
     if(!ctx)return false;
@@ -678,16 +688,42 @@ static void ukeWriteSpringBoardNoWatchdogs(void) {
     const bool d=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.purplebuddy.notbackedup.plist",kUkePurpleBuddyNotBackedUpPlist,(unsigned)(sizeof(kUkePurpleBuddyNotBackedUpPlist)-1));
     const bool e=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.managedconfiguration.notbackedup.plist",kUkeManagedConfigurationPlist,(unsigned)(sizeof(kUkeManagedConfigurationPlist)-1));
     const bool f=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.migration.plist",kUkeMigrationPlist,(unsigned)(sizeof(kUkeMigrationPlist)-1));
-    if(a&&b&&c&&d&&e&&f)ukePrefsDone=true;
+    const bool g=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.Accessibility.plist",kUkeAccessibilityPlist,(unsigned)(sizeof(kUkeAccessibilityPlist)-1));
+    if(a&&b&&c&&d&&e&&f&&g)ukePrefsDone=true;
 }
 // split57: retry from a kernel thread starting at probe time so the plists land the moment OwnerData is mounted,
 // long before launchd/cfprefsd/SpringBoard read preferences.
+// split63: sample SpringBoard(28)/backboardd(62) CPU time to tell "busy" from "waiting".
+extern "C" task_t proc_get_task_raw(proc_t);
+static void ukeTaskCpuTicks(int pid,uint64_t *user,uint64_t *system) {
+    *user=0;*system=0;
+    proc_t p=proc_find(pid);
+    if(!p)return;
+    task_t t=proc_get_task_raw(p);
+    if(t){
+        struct task_absolutetime_info ai;
+        mach_msg_type_number_t cnt=TASK_ABSOLUTETIME_INFO_COUNT;
+        if(task_info(t,TASK_ABSOLUTETIME_INFO,(task_info_t)&ai,&cnt)==KERN_SUCCESS){*user=ai.total_user;*system=ai.total_system;}
+    }
+    proc_rele(p);
+}
 static void ukePrefsThread(void *arg,wait_result_t) {
     (void)arg;
     for(unsigned i=0;i<3000;++i) {
         ukeWriteSpringBoardNoWatchdogs();
         if(ukePrefsDone)break;
         IOSleep(200);
+    }
+    uint64_t lu=0,ls=0,lbu=0,lbs=0;
+    for(;;){
+        IOSleep(30000);
+        uint64_t u=0,s=0,bu=0,bs=0;
+        ukeTaskCpuTicks(28,&u,&s);
+        ukeTaskCpuTicks(62,&bu,&bs);
+        const uint64_t du=(u>=lu)?(u-lu):0,ds=(s>=ls)?(s-ls):0,pbu=(bu>=lbu)?(bu-lbu):0,pbs=(bs>=lbs)?(bs-lbs):0;
+        printf("UKE CPU 30s: sb=%llu/%llu bb=%llu/%llu ticks\n",
+            (unsigned long long)du,(unsigned long long)ds,(unsigned long long)pbu,(unsigned long long)pbs);
+        lu=u;ls=s;lbu=bu;lbs=bs;
     }
 }
 static void ukePrefsThreadStart(void) {
