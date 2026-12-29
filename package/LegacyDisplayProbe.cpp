@@ -3,6 +3,13 @@
 // LegacyDisplayProbe.cpp of UniXNU-sheng; the late probe starts sheng's key store and HID probes and this board's
 // VirtIO input, but no longer sheng's CPU frequency, GPU power and touch panel probes, which drive sheng hardware and
 // are not part of this board's archive.
+// split64: expose struct thread / task_lock (guarded by MACH_KERNEL_PRIVATE / XNU_KERNEL_PRIVATE) for the wait_event dump.
+#ifndef MACH_KERNEL_PRIVATE
+#define MACH_KERNEL_PRIVATE 1
+#endif
+#ifndef XNU_KERNEL_PRIVATE
+#define XNU_KERNEL_PRIVATE 1
+#endif
 #include "UkeClassRegistration.h"
 #include <IOKit/IOPlatformExpert.h>
 #include <IOKit/IODeviceMemory.h>
