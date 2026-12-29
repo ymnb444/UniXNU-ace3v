@@ -635,6 +635,16 @@ static const char kUkeManagedConfigurationPlist[]=
     "<plist version=\"1.0\">\n<dict>\n"
     "\t<key>LockdownActivationIndicatesCloudConfigurationAvailable</key>\n\t<false/>\n"
     "</dict>\n</plist>\n";
+static const char kUkeMigrationPlist[]=
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    "<plist version=\"1.0\">\n<dict>\n"
+    "\t<key>LastSystemVersion</key>\n\t<string>23F84</string>\n"
+    "\t<key>DMUserDataDisposition</key>\n\t<dict>\n"
+    "\t\t<key>SyntheticDidUpgrade</key>\n\t\t<false/>\n"
+    "\t\t<key>buildVersion</key>\n\t\t<string>23F84</string>\n"
+    "\t</dict>\n"
+    "</dict>\n</plist>\n";
 static bool ukeWritePrefFile(const char *path,const char *body,unsigned len) {
     vfs_context_t ctx=vfs_context_create(NULL);
     if(!ctx)return false;
@@ -667,7 +677,8 @@ static void ukeWriteSpringBoardNoWatchdogs(void) {
     const bool c=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.purplebuddy.plist",kUkePurpleBuddyPlist,(unsigned)(sizeof(kUkePurpleBuddyPlist)-1));
     const bool d=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.purplebuddy.notbackedup.plist",kUkePurpleBuddyNotBackedUpPlist,(unsigned)(sizeof(kUkePurpleBuddyNotBackedUpPlist)-1));
     const bool e=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.managedconfiguration.notbackedup.plist",kUkeManagedConfigurationPlist,(unsigned)(sizeof(kUkeManagedConfigurationPlist)-1));
-    if(a&&b&&c&&d&&e)ukePrefsDone=true;
+    const bool f=ukeWritePrefFile("/private/var/mobile/Library/Preferences/com.apple.migration.plist",kUkeMigrationPlist,(unsigned)(sizeof(kUkeMigrationPlist)-1));
+    if(a&&b&&c&&d&&e&&f)ukePrefsDone=true;
 }
 // split57: retry from a kernel thread starting at probe time so the plists land the moment OwnerData is mounted,
 // long before launchd/cfprefsd/SpringBoard read preferences.
