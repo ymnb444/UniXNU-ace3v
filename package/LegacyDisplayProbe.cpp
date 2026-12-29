@@ -593,6 +593,7 @@ static const char kUkeSpringBoardPlist[]=
     "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
     "<plist version=\"1.0\">\n<dict>\n"
     "\t<key>BKNoWatchdogs</key>\n\t<true/>\n"
+    "\t<key>FBDisableWatchdog</key>\n\t<true/>\n"
     "\t<key>FBLaunchWatchdogScale</key>\n\t<real>20</real>\n"
     "\t<key>SBAutoLockTime</key>\n\t<integer>-1</integer>\n"
     "\t<key>SBShowBatteryPercentage</key>\n\t<true/>\n"
@@ -601,6 +602,7 @@ static const char kUkeFrontBoardPlist[]=
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
     "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
     "<plist version=\"1.0\">\n<dict>\n"
+    "\t<key>FBDisableWatchdog</key>\n\t<true/>\n"
     "\t<key>FBLaunchWatchdogScale</key>\n\t<real>20</real>\n"
     "</dict>\n</plist>\n";
 static bool ukeWritePrefFile(const char *path,const char *body,unsigned len) {
@@ -616,6 +618,12 @@ static bool ukeWritePrefFile(const char *path,const char *body,unsigned len) {
     }
     int resid=0;
     err=vn_rdwr(UIO_WRITE,vp,(caddr_t)body,(int)len,0,UIO_SYSSPACE,IO_UNIT|IO_NOAUTH,vfs_context_ucred(ctx),&resid,vfs_context_proc(ctx));
+    {   // split58: make the file look like a native mobile preference (mobile:mobile 0600)
+        struct vnode_attr va; VATTR_INIT(&va);
+        VATTR_SET(&va, va_uid, 501); VATTR_SET(&va, va_gid, 501); VATTR_SET(&va, va_mode, 0600);
+        const int sa=vnode_setattr(vp,&va,ctx);
+        printf("UKE: pref chown %s err=%d\n",path,sa);
+    }
     vnode_close(vp,FWRITE,ctx);
     vfs_context_rele(ctx);
     printf("UKE: pref write %s err=%d resid=%d\n",path,(int)err,resid);

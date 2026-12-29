@@ -243,6 +243,18 @@ if 'UKE: kickSwapQueue' not in _src:
     if _d in _src:
         _src = _src.replace(_d, _dr, 1)
         print('diag surf injected', flush=True)
+    # split58: blank swaps (reason=5, surface=NULL) blacked the panel ~9-10 min in; keep the last frame instead.
+    _bs = '        if(!surface) {\n            // Validated blank swap (all layers disabled over black): solid-fill the actual GOP.\n'
+    _bsr = ('        if(!surface) {\n'
+            '            { // split58: keep the last frame on screen; retire blank swaps without blacking the panel\n'
+            '                static unsigned ukeBlankSkip; if(++ukeBlankSkip<=8)printf("UKE: blank skip %u req=%p\\n",ukeBlankSkip,request);\n'
+            '                if(retireSwap(request,true,0)){transferred=false;timedKickDeferred=false;kickSwapQueue();}\n'
+            '                return;\n'
+            '            }\n'
+            '            // Validated blank swap (all layers disabled over black): solid-fill the actual GOP.\n')
+    if 'ukeBlankSkip' not in _src and _bs in _src:
+        _src = _src.replace(_bs, _bsr, 1)
+        print('fix blank skip injected', flush=True)
     _e = '        if(!surface->metaCast("IOSurface"))return;\n'
     _er = '        if(!surface->metaCast("IOSurface")){static unsigned ukeDbgMF; if(ukeDbgMF<20){ukeDbgMF++;printf("UKE: kickOnce meta-fail surf=%p\\n",surface);}return;}\n'
     if _e in _src:
