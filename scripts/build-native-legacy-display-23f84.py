@@ -475,7 +475,43 @@ gop_late = gop / 'NativeGOPPresenter.late.o'
 run([llvm / 'llvm-objcopy', '--remove-section=__DATA,__mod_init_func', '--globalize-symbol=__GLOBAL__sub_I_NativeGOPPresenter.cpp',
      gop / 'NativeGOPPresenter.o', gop_late])
 
-compile_cpp(KITS / 'LegacyDisplayProbe.cpp', OUT / 'LegacyDisplayProbe.o', ('-I', str(OUT)))
+def kernel_c_includes():
+    """Kernel-private include dirs from XNU's own C recipe (resolves <types.h> etc.).
+
+    Paths are made absolute against the recipe's build directory because compile_cpp()
+    runs in the IOKit recipe's directory. Deduplicated, preserving order.
+    """
+    recipe = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/startup.o.json'
+    if not recipe.is_file():
+        raise SystemExit('kernel C recipe missing (expected before archives run): ' + str(recipe))
+    rec = json.loads(recipe.read_text().strip().rstrip(','))
+    cwd = Path(rec['directory'])
+    args = rec['arguments']
+    flags, seen = [], set()
+
+    def add_dir(flag, value):
+        p = Path(value)
+        if not p.is_absolute():
+            p = cwd / p
+        key = str(p.resolve())
+        if key not in seen and Path(key).is_dir():
+            seen.add(key)
+            flags.extend([flag, key])
+
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ('-I', '-isystem', '-idirafter', '-iquote') and i + 1 < len(args):
+            add_dir(a, args[i + 1])
+            i += 2
+            continue
+        if a.startswith('-I') and len(a) > 2:
+            add_dir('-I', a[2:])
+        i += 1
+    return tuple(flags)
+
+
+compile_cpp(KITS / 'LegacyDisplayProbe.cpp', OUT / 'LegacyDisplayProbe.o', ('-I', str(OUT)) + kernel_c_includes())
 compile_cpp(KITS / 'DisplayCallTrace27.cpp', OUT / 'DisplayCallTrace27.o', ('-I', str(OUT)))
 support = OUT / 'LegacyDisplaySupport23.cpp'
 support.write_text('''// SPDX-License-Identifier: BSD-2-Clause-Patent

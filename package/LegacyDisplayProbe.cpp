@@ -701,10 +701,158 @@ static void ukeWriteSpringBoardNoWatchdogs(void) {
 }
 // split57: retry from a kernel thread starting at probe time so the plists land the moment OwnerData is mounted,
 // long before launchd/cfprefsd/SpringBoard read preferences.
-// split63: sample SpringBoard(28)/backboardd(62) CPU time to tell "busy" from "waiting".
+// split65: screen HUD on GOP scanout + process-name lookup (no hardcoded pids) + unmapped stub telemetry.
+extern "C" int vsnprintf(char *str, unsigned long size, const char *format, __builtin_va_list ap);
+extern "C" int snprintf(char *str, unsigned long size, const char *format, ...);
+extern "C" uint64_t unixnu_unmapped_total __attribute__((weak_import));
+extern "C" uint64_t unixnu_unmapped_last_lr __attribute__((weak_import));
+
+#define UKE_HUD_ROWS 14
+#define UKE_HUD_COLS_MAX 96
+static char s_ukeHudLines[UKE_HUD_ROWS][UKE_HUD_COLS_MAX];
+static unsigned s_ukeHudHead = 0;
+static volatile uint32_t s_ukeHudLock = 0;
+static volatile uint32_t s_ukeHudDrawBusy = 0;
+static uint64_t s_ukeHudSec = 0;
+
+static void ukeHudLock(void) {
+    while(__sync_lock_test_and_set(&s_ukeHudLock,1U)) { __asm__ volatile("yield"); }
+}
+static void ukeHudUnlock(void) {
+    __sync_lock_release(&s_ukeHudLock);
+}
+static void ukeHudPushLine(const char *s) {
+    if(!s) return;
+    ukeHudLock();
+    char *dst=s_ukeHudLines[s_ukeHudHead];
+    unsigned i=0;
+    for(;s[i] && i<UKE_HUD_COLS_MAX-1;++i) dst[i]=(s[i]=='\n'||s[i]=='\r')?' ':s[i];
+    dst[i]=0;
+    s_ukeHudHead=(s_ukeHudHead+1)%UKE_HUD_ROWS;
+    ukeHudUnlock();
+}
+static void ukeHudFmt(const char *fmt, ...) {
+    char tmp[UKE_HUD_COLS_MAX];
+    __builtin_va_list ap;
+    __builtin_va_start(ap,fmt);
+    vsnprintf(tmp,sizeof(tmp),fmt,ap);
+    __builtin_va_end(ap);
+    tmp[UKE_HUD_COLS_MAX-1]=0;
+    ukeHudPushLine(tmp);
+}
+static bool ukeStrEq(const char *a,const char *b) {
+    if(!a||!b) return false;
+    while(*a && *b && *a==*b){++a;++b;}
+    return *a==*b;
+}
+static int ukeFindPidByName(const char *name) {
+    char buf[64];
+    for(int pid=1;pid<8192;++pid) {
+        buf[0]=0;
+        proc_name(pid,buf,(int)sizeof(buf));
+        buf[sizeof(buf)-1]=0;
+        if(buf[0] && ukeStrEq(buf,name)) return pid;
+    }
+    return -1;
+}
+
+static const uint8_t s_ukeFont5x7[][5] = {
+    {0x00, 0x00, 0x00, 0x00, 0x00}, {0x00, 0x00, 0x5F, 0x00, 0x00}, {0x00, 0x07, 0x00, 0x07, 0x00}, {0x14, 0x7F, 0x14, 0x7F, 0x14}, {0x24, 0x2A, 0x7F, 0x2A, 0x12},
+    {0x23, 0x13, 0x08, 0x64, 0x62}, {0x36, 0x49, 0x55, 0x22, 0x50}, {0x00, 0x05, 0x03, 0x00, 0x00}, {0x00, 0x1C, 0x22, 0x41, 0x00}, {0x00, 0x41, 0x22, 0x1C, 0x00},
+    {0x14, 0x08, 0x3E, 0x08, 0x14}, {0x08, 0x08, 0x3E, 0x08, 0x08}, {0x00, 0x50, 0x30, 0x00, 0x00}, {0x08, 0x08, 0x08, 0x08, 0x08}, {0x00, 0x60, 0x60, 0x00, 0x00},
+    {0x20, 0x10, 0x08, 0x04, 0x02}, {0x3E, 0x51, 0x49, 0x45, 0x3E}, {0x00, 0x42, 0x7F, 0x40, 0x00}, {0x42, 0x61, 0x51, 0x49, 0x46}, {0x21, 0x41, 0x45, 0x4B, 0x31},
+    {0x18, 0x14, 0x12, 0x7F, 0x10}, {0x27, 0x45, 0x45, 0x45, 0x39}, {0x3C, 0x4A, 0x45, 0x45, 0x30}, {0x01, 0x71, 0x09, 0x05, 0x03}, {0x36, 0x49, 0x49, 0x49, 0x36},
+    {0x06, 0x49, 0x49, 0x29, 0x1E}, {0x00, 0x36, 0x36, 0x00, 0x00}, {0x00, 0x56, 0x36, 0x00, 0x00}, {0x00, 0x08, 0x14, 0x22, 0x41}, {0x14, 0x14, 0x14, 0x14, 0x14},
+    {0x41, 0x22, 0x14, 0x08, 0x00}, {0x02, 0x01, 0x51, 0x09, 0x06}, {0x32, 0x49, 0x79, 0x41, 0x3E}, {0x7E, 0x11, 0x11, 0x11, 0x7E}, {0x7F, 0x49, 0x49, 0x49, 0x36},
+    {0x3E, 0x41, 0x41, 0x41, 0x22}, {0x7F, 0x41, 0x41, 0x22, 0x1C}, {0x7F, 0x49, 0x49, 0x49, 0x41}, {0x7F, 0x09, 0x09, 0x09, 0x01}, {0x3E, 0x41, 0x49, 0x49, 0x7A},
+    {0x7F, 0x08, 0x08, 0x08, 0x7F}, {0x00, 0x41, 0x7F, 0x41, 0x00}, {0x20, 0x40, 0x41, 0x3F, 0x01}, {0x7F, 0x08, 0x14, 0x22, 0x41}, {0x7F, 0x40, 0x40, 0x40, 0x40},
+    {0x7F, 0x02, 0x0C, 0x02, 0x7F}, {0x7F, 0x04, 0x08, 0x10, 0x7F}, {0x3E, 0x41, 0x41, 0x41, 0x3E}, {0x7F, 0x09, 0x09, 0x09, 0x06}, {0x3E, 0x41, 0x51, 0x21, 0x5E},
+    {0x7F, 0x09, 0x19, 0x29, 0x46}, {0x46, 0x49, 0x49, 0x49, 0x31}, {0x01, 0x01, 0x7F, 0x01, 0x01}, {0x3F, 0x40, 0x40, 0x40, 0x3F}, {0x71, 0x42, 0x4E, 0x02, 0x08},
+    {0x04, 0x02, 0x01, 0x7F, 0x00}, {0x1F, 0x20, 0x40, 0x20, 0x1F}, {0x01, 0x02, 0x04, 0x08, 0x10}, {0x38, 0x44, 0x44, 0x44, 0x38}, {0x00, 0x7F, 0x41, 0x41, 0x00},
+    {0x02, 0x04, 0x08, 0x10, 0x20}, {0x00, 0x41, 0x41, 0x7F, 0x00}, {0x04, 0x02, 0x01, 0x02, 0x04}, {0x40, 0x40, 0x40, 0x40, 0x40}, {0x00, 0x01, 0x02, 0x04, 0x00},
+    {0x20, 0x54, 0x54, 0x54, 0x78}, {0x7F, 0x48, 0x44, 0x44, 0x38}, {0x38, 0x44, 0x44, 0x44, 0x20}, {0x38, 0x44, 0x44, 0x48, 0x7F}, {0x38, 0x54, 0x54, 0x54, 0x18},
+    {0x08, 0x7E, 0x09, 0x01, 0x02}, {0x0C, 0x52, 0x52, 0x52, 0x3E}, {0x7F, 0x08, 0x04, 0x04, 0x78}, {0x00, 0x44, 0x7D, 0x40, 0x00}, {0x20, 0x40, 0x44, 0x3D, 0x00},
+    {0x7F, 0x10, 0x28, 0x44, 0x00}, {0x00, 0x41, 0x7F, 0x40, 0x00}, {0x7C, 0x04, 0x18, 0x04, 0x78}, {0x7C, 0x08, 0x04, 0x04, 0x78}, {0x38, 0x44, 0x44, 0x44, 0x38},
+    {0x7C, 0x14, 0x14, 0x14, 0x08}, {0x08, 0x14, 0x14, 0x18, 0x7C}, {0x7C, 0x08, 0x04, 0x04, 0x08}, {0x48, 0x54, 0x54, 0x54, 0x20}, {0x04, 0x3F, 0x44, 0x40, 0x20},
+    {0x3C, 0x40, 0x40, 0x20, 0x7C}, {0x1C, 0x20, 0x40, 0x20, 0x1C}, {0x3C, 0x40, 0x30, 0x40, 0x3C}, {0x44, 0x28, 0x10, 0x28, 0x44}, {0x0C, 0x50, 0x50, 0x50, 0x3C},
+    {0x44, 0x64, 0x54, 0x4C, 0x44}, {0x00, 0x08, 0x36, 0x41, 0x00}, {0x00, 0x00, 0x7F, 0x00, 0x00}, {0x00, 0x41, 0x36, 0x08, 0x00}, {0x10, 0x08, 0x08, 0x10, 0x08},
+};
+
+static void ukeHudFillRect(volatile uint32_t *base,uint64_t rowPixels,uint32_t maxH,uint32_t x0,uint32_t y0,uint32_t rw,uint32_t rh,uint32_t color) {
+    uint64_t x1=(uint64_t)x0+rw,y1=(uint64_t)y0+rh;
+    if(x1>rowPixels || y1>maxH) return;
+    for(uint32_t y=y0;y<y1;++y) {
+        volatile uint32_t *p=base+(uint64_t)y*rowPixels;
+        for(uint32_t x=x0;x<x1;++x) p[x]=color;
+    }
+}
+static void ukeHudDrawChar(volatile uint32_t *base,uint64_t rowPixels,uint32_t maxH,uint32_t x,uint32_t y,uint32_t sc,char ch,uint32_t color) {
+    unsigned c=(unsigned char)ch;
+    if(c<32U||c>126U) c='?';
+    const uint8_t *g=s_ukeFont5x7[c-32U];
+    for(uint32_t gx=0;gx<5;++gx) {
+        uint8_t bits=g[gx];
+        for(uint32_t gy=0;gy<7;++gy) {
+            if(bits&(1U<<gy)) ukeHudFillRect(base,rowPixels,maxH,x+gx*sc,y+gy*sc,sc,sc,color);
+        }
+    }
+}
+static void ukeHudDrawText(volatile uint32_t *base,uint64_t rowPixels,uint32_t maxH,uint32_t x,uint32_t y,uint32_t sc,const char *s,uint32_t maxCols,uint32_t color) {
+    uint32_t col=0;
+    for(;*s && col<maxCols;++s,++col) {
+        ukeHudDrawChar(base,rowPixels,maxH,x+col*6U*sc,y,sc,*s,color);
+    }
+}
+static void ukeHudDraw(void) {
+    if(__sync_lock_test_and_set(&s_ukeHudDrawBusy,1U)) return;
+    uintptr_t va=(uintptr_t)native_legacy_gop_virtual;
+    uint64_t bytes=(uint64_t)native_legacy_gop_bytes;
+    uint32_t w=native_legacy_gop_width,h=native_legacy_gop_height;
+    if(va && w && h && bytes) {
+        uint32_t rowBytes=w*4U;
+        PE_Video v={};
+        if(!PE_current_console(&v) && v.v_rowBytes>=w*4U && v.v_rowBytes<=65536U) rowBytes=(uint32_t)v.v_rowBytes;
+        uint32_t maxH=(uint32_t)(bytes/rowBytes);
+        if(maxH>h) maxH=h;
+        uint64_t rowPixels=rowBytes/4U;
+        volatile uint32_t *fb=(volatile uint32_t *)va;
+        uint32_t sc=(w>=1800U)?3U:2U;
+        uint32_t cw=6U*sc, chh=8U*sc;
+        uint32_t cols=(w>16U)?((w-12U)/cw):20U;
+        if(cols>86U) cols=86U;
+        if(cols<16U) cols=16U;
+        uint32_t boxW=cols*cw+8U;
+        if(boxW>w) boxW=w;
+        uint32_t boxH=12U*chh+8U;
+        uint32_t y0=(maxH>boxH+16U)?(maxH-boxH-16U):0U;
+        ukeHudFillRect(fb,rowPixels,maxH,0U,y0,boxW,boxH,0x00101018U);
+        char hdr[UKE_HUD_COLS_MAX];
+        snprintf(hdr,sizeof(hdr),"UKE65 HUD t=%llus sc=%u w=%ux%u",(unsigned long long)s_ukeHudSec,(unsigned)sc,w,h);
+        ukeHudDrawText(fb,rowPixels,maxH,4U,y0+2U,sc,hdr,cols,0x00FFD060U);
+        uint64_t unTot=(&unixnu_unmapped_total)?(uint64_t)unixnu_unmapped_total:0ULL;
+        uint64_t unLR=(&unixnu_unmapped_last_lr)?(uint64_t)unixnu_unmapped_last_lr:0ULL;
+        char um[UKE_HUD_COLS_MAX];
+        snprintf(um,sizeof(um),"UNMAP=%llu lr=%llx",(unsigned long long)unTot,(unsigned long long)unLR);
+        ukeHudDrawText(fb,rowPixels,maxH,4U,y0+2U+chh,sc,um,cols,unTot?0x00FF8060U:0x0080FF80U);
+        ukeHudLock();
+        unsigned oldest=(s_ukeHudHead+UKE_HUD_ROWS-10U)%UKE_HUD_ROWS;
+        for(uint32_t i=0;i<10U;++i) {
+            const char *ln=s_ukeHudLines[(oldest+i)%UKE_HUD_ROWS];
+            ukeHudDrawText(fb,rowPixels,maxH,4U,y0+4U+(i+2U)*chh,sc,ln,cols,0x00E8E8E8U);
+        }
+        ukeHudUnlock();
+        // Top-left heartbeat block so even an empty log still shows live ticking.
+        static const uint32_t beatColors[4]={0x00FFFFFFU,0x0040FF40U,0x00FFE040U,0x00FF4040U};
+        ukeHudFillRect(fb,rowPixels,maxH,4U,4U,48U,20U,0x00000000U);
+        ukeHudFillRect(fb,rowPixels,maxH,6U,6U,44U,16U,beatColors[s_ukeHudSec&3U]);
+    }
+    __sync_lock_release(&s_ukeHudDrawBusy);
+}
+
 extern "C" task_t proc_get_task_raw(proc_t);
 static void ukeTaskCpuTicks(int pid,uint64_t *user,uint64_t *system) {
     *user=0;*system=0;
+    if(pid<=0) return;
     proc_t p=proc_find(pid);
     if(!p)return;
     task_t t=proc_get_task_raw(p);
@@ -715,50 +863,74 @@ static void ukeTaskCpuTicks(int pid,uint64_t *user,uint64_t *system) {
     }
     proc_rele(p);
 }
-// split64: dump SpringBoard/backboardd threads' wait_event to see what they are blocked on.
 static void ukeTaskThreadsDump(int pid,const char *tag) {
     proc_t p=proc_find(pid);
-    if(!p)return;
+    if(!p){ukeHudFmt("pid %d gone",(int)pid);return;}
     task_t t=proc_get_task_raw(p);
     if(!t){proc_rele(p);return;}
     task_lock(t);
     unsigned n=0;
+    uint64_t we0=0,we1=0,wq0=0;
+    int wr0=0;
     thread_t th=(thread_t)queue_first(&t->threads);
-    while(!queue_end(&t->threads,(queue_entry_t)th) && n<20){
-        printf("UKE TH %s id=%llu we=%llx wq=%llx wr=%d\n",tag,
-            (unsigned long long)th->thread_id,
-            (unsigned long long)th->wait_event,
-            (unsigned long long)(uintptr_t)th->waitq,
-            (int)th->wait_result);
+    while(!queue_end(&t->threads,(queue_entry_t)th) && n<64){
+        uint64_t we=(uint64_t)th->wait_event;
+        if(n<24) {
+            printf("UKE TH %s id=%llu we=%llx wq=%llx wr=%d\n",tag,
+                (unsigned long long)th->thread_id,we,
+                (unsigned long long)(uintptr_t)th->waitq,(int)th->wait_result);
+        }
+        if(we!=0) {
+            if(we0==0){we0=we;wq0=(uint64_t)(uintptr_t)th->waitq;wr0=(int)th->wait_result;}
+            else if(we1==0){we1=we;}
+        }
         th=(thread_t)queue_next(&th->task_threads);
         n++;
     }
     task_unlock(t);
     proc_rele(p);
+    printf("UKE TH %s summary threads=%u we0=%llx we1=%llx\n",tag,n,(unsigned long long)we0,(unsigned long long)we1);
+    if(we0 || n) {
+        ukeHudFmt("TH %s n=%u we0=%llx wr0=%d",tag,n,(unsigned long long)we0,wr0);
+        if(we1) ukeHudFmt("TH %s wq0=%llx we1=%llx",tag,(unsigned long long)wq0,(unsigned long long)we1);
+    }
 }
 static void ukePrefsThread(void *arg,wait_result_t) {
     (void)arg;
+    ukeHudPushLine("prefs thread start");
     for(unsigned i=0;i<3000;++i) {
         ukeWriteSpringBoardNoWatchdogs();
         if(ukePrefsDone)break;
         IOSleep(200);
     }
+    ukeHudFmt("prefs done=%d",ukePrefsDone?1:0);
     uint64_t lu=0,ls=0,lbu=0,lbs=0;
+    int lastSb=-1,lastBb=-1;
+    unsigned tick=0;
     for(;;){
-        IOSleep(30000);
-        uint64_t u=0,s=0,bu=0,bs=0;
-        ukeTaskCpuTicks(28,&u,&s);
-        ukeTaskCpuTicks(62,&bu,&bs);
-        const uint64_t du=(u>=lu)?(u-lu):0,ds=(s>=ls)?(s-ls):0,pbu=(bu>=lbu)?(bu-lbu):0,pbs=(bs>=lbs)?(bs-lbs):0;
-        printf("UKE CPU 30s: sb=%llu/%llu bb=%llu/%llu ticks\n",
-            (unsigned long long)du,(unsigned long long)ds,(unsigned long long)pbu,(unsigned long long)pbs);
-        lu=u;ls=s;lbu=bu;lbs=bs;
-        static unsigned sample_no=0;
-        ++sample_no;
-        if(sample_no==4||sample_no==10||sample_no==18){
-            ukeTaskThreadsDump(28,"sb");
-            ukeTaskThreadsDump(62,"bb");
+        IOSleep(1000);
+        ++tick;s_ukeHudSec=tick;
+        int sbPid=ukeFindPidByName("SpringBoard"),bbPid=ukeFindPidByName("backboardd");
+        if(sbPid!=lastSb || bbPid!=lastBb) {
+            lu=ls=lbu=lbs=0;lastSb=sbPid;lastBb=bbPid;
+            ukeHudFmt("procs sb=%d bb=%d",sbPid,bbPid);
+            printf("UKE PROCS sb=%d bb=%d\n",sbPid,bbPid);
         }
+        uint64_t u=0,s=0,bu=0,bs=0;
+        ukeTaskCpuTicks(sbPid,&u,&s);
+        ukeTaskCpuTicks(bbPid,&bu,&bs);
+        if(tick%30U==0U){
+            const uint64_t du=(u>=lu)?(u-lu):0,ds=(s>=ls)?(s-ls):0,pbu=(bu>=lbu)?(bu-lbu):0,pbs=(bs>=lbs)?(bs-lbs):0;
+            printf("UKE CPU 30s: sb=%d:%llu/%llu bb=%d:%llu/%llu ticks\n",sbPid,
+                (unsigned long long)du,(unsigned long long)ds,bbPid,(unsigned long long)pbu,(unsigned long long)pbs);
+            ukeHudFmt("CPU30 sb %llu/%llu bb %llu/%llu",(unsigned long long)du,(unsigned long long)ds,(unsigned long long)pbu,(unsigned long long)pbs);
+            lu=u;ls=s;lbu=bu;lbs=bs;
+        }
+        if(tick==20U||tick==40U||tick==70U||tick==110U||tick==160U||tick==240U||tick==320U){
+            if(sbPid>0) ukeTaskThreadsDump(sbPid,"sb");
+            if(bbPid>0) ukeTaskThreadsDump(bbPid,"bb");
+        }
+        ukeHudDraw();
     }
 }
 static void ukePrefsThreadStart(void) {
@@ -774,6 +946,7 @@ void native_legacy_client_observed(IOReturn status,IOUserClient *client) {
     if(client && !status)interpose(client,native_legacy_client_pid);
 #endif
     native_legacy_client_status=status;native_legacy_client_object=(uintptr_t)client;
+    ukeHudFmt("disp client st=%x pid=%d",(unsigned)status,(int)native_legacy_client_pid);
     if(client)strlcpy(native_legacy_client_class,client->getMetaClass()->getClassName(),sizeof(native_legacy_client_class));
 #if __has_feature(ptrauth_calls)
     // 24A446 fields come from the generated fixture, not the iOS 17 offsets.

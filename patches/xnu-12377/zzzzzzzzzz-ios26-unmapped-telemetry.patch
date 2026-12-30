@@ -1,0 +1,41 @@
+diff --git a/osfmk/kern/debug.c b/osfmk/kern/debug.c
+--- a/osfmk/kern/debug.c
++++ b/osfmk/kern/debug.c
+@@ -2577,20 +2577,34 @@ debug_fatal_panic_begin(void)
+ 	return true;
+ }
+ #endif /* __arm64__ */
+ 
+ /*
+  * Target of original kext calls into kernel functions this kernel does not have (fileset emission
+  * redirects them here). Return zero instead of panicking so optional/peripheral unresolved calls
+  * do not block boot; boot-critical anchors are resolved explicitly in the fixture.
+  */
++uint64_t unixnu_unmapped_total;
++uint64_t unixnu_unmapped_last_lr;
++uint64_t unixnu_unmapped_last_x0;
++static unsigned int s_unixnu_unmapped_log_count;
+ __attribute__((noinline, used))
+ uint64_t
+ unixnu_fileset_unmapped(uint64_t arg0, uint64_t arg1)
+ {
+ 	if (__builtin_expect(arg0 == 0x554e49584d415050ULL, 0)) {
+ 		panic("fileset: original component called an unmapped kernel function from %p (x0 0x%llx x1 0x%llx)",
+ 		    __builtin_ptrauth_strip(__builtin_return_address(0), 0), arg0, arg1);
+ 	}
+-	(void)arg1;
+-	return 0;
+-}
++	uint64_t uke_n = __sync_fetch_and_add(&unixnu_unmapped_total, 1ULL) + 1ULL;
++	uint64_t uke_lr = (uint64_t)(uintptr_t)__builtin_ptrauth_strip(__builtin_return_address(0), 0);
++	unixnu_unmapped_last_lr = uke_lr;
++	unixnu_unmapped_last_x0 = arg0;
++	unsigned int uke_p = __sync_fetch_and_add(&s_unixnu_unmapped_log_count, 1U);
++	if (uke_p < 48U || (uke_p % 512U) == 0U) {
++		printf("UKE UNMAPPED p=%u total=%llu lr=%llx x0=%llx x1=%llx\n", uke_p,
++		    (unsigned long long)uke_n, (unsigned long long)uke_lr,
++		    (unsigned long long)arg0, (unsigned long long)arg1);
++	}
++	(void)arg1;
++	return 0;
++}
