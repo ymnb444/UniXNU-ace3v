@@ -30,6 +30,8 @@
 #include <pexpert/pexpert.h>
 #include <mach/kmod.h>
 #include <machine/machine_routines.h>
+#pragma clang diagnostic ignored "-Wmacro-redefined"
+extern "C" int vsnprintf(char *str, unsigned long size, const char *format, __builtin_va_list ap);
 extern "C" kmod_info_t g_kernel_kmod_info;
 #if __has_feature(ptrauth_calls)
 extern "C" void native_legacy_display_sample27(const char *);
@@ -406,7 +408,7 @@ void native_legacy_registration_observed(IOService *display) {
 }
 void native_legacy_client_enter(task_t task,uint32_t type) {
     native_legacy_client_calls=native_legacy_client_calls+1;native_legacy_client_task=(uintptr_t)task;
-    native_legacy_client_type=type;native_legacy_client_pid=task?proc_pid((proc_t)get_bsdtask_info(task)):0;
+    native_legacy_client_type=type;native_legacy_client_pid=task?proc_pid((proc_t)((void *(*)(task_t))get_bsdtask_info)(task)):0;
 }
 // Every framebuffer user client seen (object, pid), with what it does: the original client's vtable is copied and two entries (externalMethod, slot 168,
 // and registerNotificationPort(port,type,refCon), slot 175) are pointed at wrappers that count and forward to the original function. The original code
@@ -868,18 +870,17 @@ static void ukeTaskThreadsDump(int pid,const char *tag) {
     if(!t){proc_rele(p);return;}
     task_lock(t);
     unsigned n=0;
-    uint64_t we0=0,we1=0,wq0=0;
+    uint64_t we0=0,we1=0;
     int wr0=0;
     thread_t th=(thread_t)queue_first(&t->threads);
     while(!queue_end(&t->threads,(queue_entry_t)th) && n<64){
         uint64_t we=(uint64_t)th->wait_event;
         if(n<24) {
-            printf("UKE TH %s id=%llu we=%llx wq=%llx wr=%d\n",tag,
-                (unsigned long long)th->thread_id,we,
-                (unsigned long long)(uintptr_t)th->waitq,(int)th->wait_result);
+            printf("UKE TH %s id=%llu we=%llx wr=%d\n",tag,
+                (unsigned long long)th->thread_id,we,(int)th->wait_result);
         }
         if(we!=0) {
-            if(we0==0){we0=we;wq0=(uint64_t)(uintptr_t)th->waitq;wr0=(int)th->wait_result;}
+            if(we0==0){we0=we;wr0=(int)th->wait_result;}
             else if(we1==0){we1=we;}
         }
         th=(thread_t)queue_next(&th->task_threads);
@@ -890,7 +891,7 @@ static void ukeTaskThreadsDump(int pid,const char *tag) {
     printf("UKE TH %s summary threads=%u we0=%llx we1=%llx\n",tag,n,(unsigned long long)we0,(unsigned long long)we1);
     if(we0 || n) {
         ukeHudFmt("TH %s n=%u we0=%llx wr0=%d",tag,n,(unsigned long long)we0,wr0);
-        if(we1) ukeHudFmt("TH %s wq0=%llx we1=%llx",tag,(unsigned long long)wq0,(unsigned long long)we1);
+        if(we1) ukeHudFmt("TH %s wr0=%d we1=%llx",tag,(int)wr0,(unsigned long long)we1);
     }
 }
 static void ukePrefsThread(void *arg,wait_result_t) {
