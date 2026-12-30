@@ -1,15 +1,9 @@
+#pragma clang diagnostic ignored "-Wmacro-redefined"
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // Bounded offline original lifecycle instrument; no desktop claim.
 // LegacyDisplayProbe.cpp of UniXNU-sheng; the late probe starts sheng's key store and HID probes and this board's
 // VirtIO input, but no longer sheng's CPU frequency, GPU power and touch panel probes, which drive sheng hardware and
 // are not part of this board's archive.
-// split64: expose struct thread / task_lock (guarded by MACH_KERNEL_PRIVATE / XNU_KERNEL_PRIVATE) for the wait_event dump.
-#ifndef MACH_KERNEL_PRIVATE
-#define MACH_KERNEL_PRIVATE 1
-#endif
-#ifndef XNU_KERNEL_PRIVATE
-#define XNU_KERNEL_PRIVATE 1
-#endif
 #include "UkeClassRegistration.h"
 #include <IOKit/IOPlatformExpert.h>
 #include <IOKit/IODeviceMemory.h>
@@ -408,7 +402,7 @@ void native_legacy_registration_observed(IOService *display) {
 }
 void native_legacy_client_enter(task_t task,uint32_t type) {
     native_legacy_client_calls=native_legacy_client_calls+1;native_legacy_client_task=(uintptr_t)task;
-    native_legacy_client_type=type;native_legacy_client_pid=task?proc_pid((proc_t)((void *(*)(task_t))get_bsdtask_info)(task)):0;
+    native_legacy_client_type=type;native_legacy_client_pid=task?proc_pid((proc_t)get_bsdtask_info(task)):0;
 }
 // Every framebuffer user client seen (object, pid), with what it does: the original client's vtable is copied and two entries (externalMethod, slot 168,
 // and registerNotificationPort(port,type,refCon), slot 175) are pointed at wrappers that count and forward to the original function. The original code
@@ -863,36 +857,28 @@ static void ukeTaskCpuTicks(int pid,uint64_t *user,uint64_t *system) {
     }
     proc_rele(p);
 }
+extern "C" unsigned ukeProbeThreadWaits(void *task_ptr, unsigned long long *ids, unsigned long long *wes, int *wrs, unsigned maxn);
 static void ukeTaskThreadsDump(int pid,const char *tag) {
     proc_t p=proc_find(pid);
     if(!p){ukeHudFmt("pid %d gone",(int)pid);return;}
     task_t t=proc_get_task_raw(p);
     if(!t){proc_rele(p);return;}
-    task_lock(t);
-    unsigned n=0;
+    unsigned long long ids[32],wes[32];
+    int wrs[32];
+    unsigned n=ukeProbeThreadWaits((void*)t,ids,wes,wrs,32);
+    proc_rele(p);
     uint64_t we0=0,we1=0;
     int wr0=0;
-    thread_t th=(thread_t)queue_first(&t->threads);
-    while(!queue_end(&t->threads,(queue_entry_t)th) && n<64){
-        uint64_t we=(uint64_t)th->wait_event;
-        if(n<24) {
-            printf("UKE TH %s id=%llu we=%llx wr=%d\n",tag,
-                (unsigned long long)th->thread_id,we,(int)th->wait_result);
+    for(unsigned i=0;i<n;++i){
+        printf("UKE TH %s id=%llu we=%llx wr=%d\n",tag,ids[i],wes[i],wrs[i]);
+        if(wes[i]!=0){
+            if(we0==0){we0=wes[i];wr0=wrs[i];}
+            else if(we1==0){we1=wes[i];}
         }
-        if(we!=0) {
-            if(we0==0){we0=we;wr0=(int)th->wait_result;}
-            else if(we1==0){we1=we;}
-        }
-        th=(thread_t)queue_next(&th->task_threads);
-        n++;
     }
-    task_unlock(t);
-    proc_rele(p);
     printf("UKE TH %s summary threads=%u we0=%llx we1=%llx\n",tag,n,(unsigned long long)we0,(unsigned long long)we1);
-    if(we0 || n) {
-        ukeHudFmt("TH %s n=%u we0=%llx wr0=%d",tag,n,(unsigned long long)we0,wr0);
-        if(we1) ukeHudFmt("TH %s wr0=%d we1=%llx",tag,(int)wr0,(unsigned long long)we1);
-    }
+    if(n) ukeHudFmt("TH %s n=%u we0=%llx wr0=%d",tag,n,(unsigned long long)we0,wr0);
+    if(we1) ukeHudFmt("TH %s we1=%llx",tag,(unsigned long long)we1);
 }
 static void ukePrefsThread(void *arg,wait_result_t) {
     (void)arg;

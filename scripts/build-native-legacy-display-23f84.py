@@ -475,46 +475,48 @@ gop_late = gop / 'NativeGOPPresenter.late.o'
 run([llvm / 'llvm-objcopy', '--remove-section=__DATA,__mod_init_func', '--globalize-symbol=__GLOBAL__sub_I_NativeGOPPresenter.cpp',
      gop / 'NativeGOPPresenter.o', gop_late])
 
-def kernel_c_includes():
-    """Kernel-private include dirs from XNU's own C recipe (resolves <types.h> etc.).
-
-    Paths are made absolute against the recipe's build directory because compile_cpp()
-    runs in the IOKit recipe's directory. Deduplicated, preserving order.
-    """
+def compile_kernel_c(src, dst):
+    """Compile a pure C probe helper using XNU's own kernel C recipe (startup.o.json)."""
     recipe = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/startup.o.json'
     if not recipe.is_file():
         raise SystemExit('kernel C recipe missing (expected before archives run): ' + str(recipe))
     rec = json.loads(recipe.read_text().strip().rstrip(','))
-    cwd = Path(rec['directory'])
-    args = rec['arguments']
-    flags, seen = [], set()
-
-    def add_dir(flag, value):
-        p = Path(value)
-        if not p.is_absolute():
-            p = cwd / p
-        key = str(p.resolve())
-        if key not in seen and Path(key).is_dir():
-            seen.add(key)
-            flags.extend([flag, key])
-
-    i = 0
-    while i < len(args):
-        a = args[i]
-        if a in ('-I', '-isystem', '-idirafter', '-iquote') and i + 1 < len(args):
-            add_dir(a, args[i + 1])
+    args, i = [], 0
+    src_name = Path(rec['file']).name
+    while i < len(rec['arguments']):
+        value = rec['arguments'][i]
+        if value in ('-MF', '-MT', '-MJ') and i + 1 < len(rec['arguments']):
             i += 2
             continue
-        if a.startswith('-I') and len(a) > 2:
-            add_dir('-I', a[2:])
+        if value == '-o' and i + 1 < len(rec['arguments']):
+            args += ['-o', str(dst)]
+            i += 2
+            continue
+        if value == '-Xclang' and i + 1 < len(rec['arguments']) and rec['arguments'][i + 1].startswith('-W'):
+            i += 2
+            continue
+        if value == '-c':
+            i += 1
+            continue
+        if value == rec['file'] or (not value.startswith('-') and Path(value).name == src_name):
+            args += ['-c', str(src)]
+            i += 1
+            continue
+        if value.startswith('-W'):
+            i += 1
+            continue
+        args.append(value)
         i += 1
-    # libsa holds the private <types.h> pulled in by osfmk/string.h under MACH_KERNEL_PRIVATE.
-    add_dir('-I', str(ROOT / '.cache/xnu-work/osfmk/libsa'))
-    add_dir('-I', str(ROOT / '.cache/xnu-work/libsa'))
-    return tuple(flags)
+    if str(src) not in args:
+        args += ['-c', str(src)]
+    if str(dst) not in args:
+        args += ['-o', str(dst)]
+    args += ['-Wno-error']
+    run_compile(args, Path(rec['directory']), Path(dst).stem)
 
 
-compile_cpp(KITS / 'LegacyDisplayProbe.cpp', OUT / 'LegacyDisplayProbe.o', ('-I', str(OUT)) + kernel_c_includes())
+compile_cpp(KITS / 'LegacyDisplayProbe.cpp', OUT / 'LegacyDisplayProbe.o', ('-I', str(OUT)))
+compile_kernel_c(KITS / 'ProbeThreadWaits.c', OUT / 'ProbeThreadWaits.o')
 compile_cpp(KITS / 'DisplayCallTrace27.cpp', OUT / 'DisplayCallTrace27.o', ('-I', str(OUT)))
 support = OUT / 'LegacyDisplaySupport23.cpp'
 support.write_text('''// SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -635,7 +637,7 @@ archive = OUT / 'libNativeLegacyDisplay.late.a'
 archive.unlink(missing_ok=True)
 objects = [late, OUT / 'original-bindings.o', OUT / 'original-addresses.o', OUT / 'LegacyDisplayProbe.o',
            OUT / 'DisplayCallTrace27.o', OUT / 'LegacyDisplaySupport23.o', gop_late,
-           OUT / 'LegacyDisplayProbeStubs23.o']
+           OUT / 'LegacyDisplayProbeStubs23.o', OUT / 'ProbeThreadWaits.o']
 subprocess.run(['xcrun', 'ar', 'rcs', str(archive), *map(str, objects)], check=True)
 
 sources = [ROOT / 'drivers/GopFramebuffer/NativeLegacyDisplay.cpp', ROOT / 'drivers/GopFramebuffer/NativeLegacyRequest.h',
