@@ -8,10 +8,10 @@
 set -euo pipefail
 
 WS=/mnt/c/Users/Administrator/WorkBuddy/2026-12-31-01-26-52
-IOS_DIR=/mnt/c/Users/Administrator/Doubao/chats/2026-12-21/new-chat-32/ios26
-WIN_IOS_DIR='C:\Users\Administrator\Doubao\chats\2026-12-21\new-chat-32\ios26'
+IOS_DIR=/mnt/c/Users/Administrator/WorkBuddy/2026-12-31-01-26-52/assets
+WIN_IOS_DIR='C:\Users\Administrator\WorkBuddy\2026-12-31-01-26-52\assets\ios26'
 BASE_IMG="$IOS_DIR/boot_ace3v_ios26_split63.img"
-FB=/mnt/c/Users/Administrator/Doubao/chats/2026-12-21/new-chat-32/tools/pt34/platform-tools/fastboot.exe
+FB=/mnt/c/Users/Administrator/WorkBuddy/2026-12-31-01-26-52/assets/platform-tools/fastboot.exe
 WORK="$HOME/ace3v-build"
 CI_DIR="$WORK/ci"
 DEV_DIR="$CI_DIR/device"

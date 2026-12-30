@@ -25,8 +25,51 @@ OUT = ROOT / 'build/native-legacy-display'
 OUT.mkdir(parents=True, exist_ok=True)
 
 
+UKE_FAST_INC = os.environ.get('UKE_FAST_INC', '') == '1'
+_INC_CACHE = Path(os.environ.get('UKE_INC_CACHE_DIR', str(ROOT / 'build/.uke-inc-cache')))
+_GOP_DIR = ROOT / 'drivers/GopFramebuffer'
+
+
+def _inc_digest(extra=b''):
+    h = hashlib.sha256()
+    h.update(extra)
+    return h.hexdigest()
+
+
 def run(cmd, **kw):
-    return subprocess.check_output([str(x) for x in cmd], timeout=300, **kw)
+    argv = [str(x) for x in cmd]
+    # Incremental local fast-probe cache for nested build-arm-driver.py compiles.
+    cached = None
+    art = None
+    if UKE_FAST_INC and 'build-arm-driver.py' in argv and '--' not in argv:
+        name = argv[argv.index('build-arm-driver.py') + 1] if argv.index('build-arm-driver.py') + 1 < len(argv) else ''
+        out_dir = ROOT / ('build/native-legacy-display' if name == 'NativeLegacyDisplay' else 'build/native-gop-presenter')
+        art = out_dir / (name + '.o')
+        driver_py = ROOT / 'scripts' / 'build-arm-driver.py'
+        h = hashlib.sha256()
+        h.update(b'driver:' + name + b'\0' + b'\0'.join(a.encode() for a in argv))
+        h.update(Path(__file__).read_bytes())
+        if driver_py.is_file():
+            h.update(driver_py.read_bytes())
+        if _GOP_DIR.is_dir():
+            src_cpp = _GOP_DIR / (name + '.cpp')
+            if src_cpp.is_file():
+                h.update(src_cpp.read_bytes())
+            for p in sorted(_GOP_DIR.glob('*.h')):
+                if p.is_file():
+                    h.update(p.name.encode() + b'\0' + p.read_bytes())
+        key = h.hexdigest()
+        cdir = _INC_CACHE / 'drivers'
+        cdir.mkdir(parents=True, exist_ok=True)
+        cached = cdir / (key + '.o')
+        if cached.is_file():
+            shutil.copyfile(cached, art)
+            print(f'[uke-inc] driver {name} cache hit ({key[:10]})', flush=True)
+            return ''
+    out = subprocess.check_output(argv, timeout=300, **kw)
+    if cached is not None and art is not None and art.is_file():
+        shutil.copyfile(art, cached)
+    return out
 
 
 def require(v, why):
@@ -440,12 +483,32 @@ KITS = ROOT / 'kits/uke'
 
 
 def run_compile(cmd, cwd, name):
-    """Compile one probe; the assertion/build output of a failing compiler goes to the log."""
-    result = subprocess.run([str(x) for x in cmd], cwd=cwd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    """Compile one probe; cached by command + source content when UKE_FAST_INC=1."""
+    argv = [str(x) for x in cmd]
+    dst = Path(argv[argv.index('-o') + 1]) if '-o' in argv else None
+    cached = None
+    if UKE_FAST_INC and dst is not None:
+        key_h = hashlib.sha256(b'\0'.join(a.encode() for a in argv))
+        src_files = [Path(a) for a in argv if a.endswith(('.cpp', '.c')) and Path(a).is_file()]
+        for sp in src_files:
+            key_h.update(sp.read_bytes())
+        abi_hdr = OUT / 'OriginalLegacyFramebufferABI.h'
+        if abi_hdr.is_file():
+            key_h.update(abi_hdr.read_bytes())
+        cdir = _INC_CACHE / 'objects'
+        cdir.mkdir(parents=True, exist_ok=True)
+        cached = cdir / (key_h.hexdigest() + '.o')
+        if cached.is_file():
+            shutil.copyfile(cached, dst)
+            print(f'[uke-inc] {name} .o cache hit ({key_h.hexdigest()[:10]})', flush=True)
+            return
+    result = subprocess.run(argv, cwd=cwd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if result.returncode:
         log = OUT / (name + '.compile.log')
         log.write_text(result.stdout)
         raise SystemExit(f'{name}: compile failed\n{result.stdout[-6000:]}')
+    if cached is not None and dst is not None and dst.is_file():
+        shutil.copyfile(dst, cached)
 
 
 def compile_cpp(src, dst, extra=()):

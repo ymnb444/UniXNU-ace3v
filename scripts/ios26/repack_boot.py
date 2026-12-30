@@ -512,7 +512,7 @@ def build_boot_from_parts(hdr_page, raw, dtb):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--base', type=Path, default=Path(r'C:\Users\Administrator\Doubao\chats\2026-12-21\new-chat-32\ios26\boot_ace3v_ios26_split63.img'),
+    ap.add_argument('--base', type=Path, default=Path(r'C:\Users\Administrator\WorkBuddy\2026-12-31-01-26-52\assets\ios26\boot_ace3v_ios26_split63.img'),
                     help='base boot image (default: split63)')
     ap.add_argument('--kernel', type=Path, help='new full kernel.macho (will be split into .0/.1 if FAT uses split layout)')
     ap.add_argument('--ci-artifact', type=Path,

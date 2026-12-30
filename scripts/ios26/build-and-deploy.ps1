@@ -5,7 +5,7 @@ param(
     [switch]$FullBuild,      # default is fast_probe=true (skip LTO ref rebuild and auto-inventory)
     [switch]$SkipPush,       # skip git push (assumes commits are already on GitHub main)
     [switch]$NoAutoBoot,     # stop after producing boot image instead of fastboot boot
-    [string]$BaseImg = "C:\Users\Administrator\Doubao\chats\2026-12-21\new-chat-32\ios26\boot_ace3v_ios26_split63.img",
+    [string]$BaseImg = "C:\Users\Administrator\WorkBuddy\2026-12-31-01-26-52\assets\ios26\boot_ace3v_ios26_split63.img",
     [string]$OutDir = "",
     [string[]]$ExtraBootArgs = @()  # extra KEY=VAL arguments passed to repack_boot.py --arg
 )
@@ -70,7 +70,7 @@ if (-not (Test-Path $CiRepo)) { throw "UniXNU-ci repo not found next to UniXNU-a
 if (-not $OutDir) { $OutDir = Join-Path $Workspace "ios26-tools\out" }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
-$Fastboot = "C:\Users\Administrator\Doubao\chats\2026-12-21\new-chat-32\tools\pt34\platform-tools\fastboot.exe"
+$Fastboot = "C:\Users\Administrator\WorkBuddy\2026-12-31-01-26-52\assets\tools\pt34\platform-tools\fastboot.exe"
 if (-not (Test-Path $Fastboot)) { throw "pt34 fastboot.exe not found at $Fastboot" }
 $Repack = Join-Path $ScriptDir "repack_boot.py"
 

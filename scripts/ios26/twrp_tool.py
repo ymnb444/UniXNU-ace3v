@@ -20,10 +20,10 @@ import sys
 import time
 from pathlib import Path
 
-PT_DIR = Path(r"C:\Users\Administrator\Doubao\chats\2026-12-21\new-chat-32\tools\pt34\platform-tools")
+PT_DIR = Path(r"C:\Users\Administrator\WorkBuddy\2026-12-31-01-26-52\assets\tools\pt34\platform-tools")
 FB = str(PT_DIR / "fastboot.exe")
 ADB = str(PT_DIR / "adb.exe")
-BASE_DIR = Path(r"C:\Users\Administrator\Doubao\chats\2026-12-21\new-chat-32")
+BASE_DIR = Path(r"C:\Users\Administrator\WorkBuddy\2026-12-31-01-26-52\assets")
 TWRP_IMG = BASE_DIR / "ios26" / "twrp_ace3v.img"
 STOCK_RECOVERY = BASE_DIR / "cos17" / "images" / "recovery.img"
 DECODER = Path(r"C:\Users\Administrator\WorkBuddy\2026-12-31-01-26-52\UniXNU-ace3v\tools\decode-ukelog.py")

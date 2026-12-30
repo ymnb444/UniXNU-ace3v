@@ -24,8 +24,8 @@ from pathlib import Path
 
 CI_REPO_API = "https://api.github.com/repos/ymnb444/UniXNU-ci"
 WORKFLOW = "ace3v-kernel-ios26.yml"
-DEFAULT_BASE = Path(r"C:\Users\Administrator\Doubao\chats\2026-12-21\new-chat-32\ios26\boot_ace3v_ios26_split63.img")
-DEFAULT_FASTBOOT = Path(r"C:\Users\Administrator\Doubao\chats\2026-12-21\new-chat-32\tools\pt34\platform-tools\fastboot.exe")
+DEFAULT_BASE = Path(r"C:\Users\Administrator\WorkBuddy\2026-12-31-01-26-52\assets\ios26\boot_ace3v_ios26_split63.img")
+DEFAULT_FASTBOOT = Path(r"C:\Users\Administrator\WorkBuddy\2026-12-31-01-26-52\assets\tools\pt34\platform-tools\fastboot.exe")
 
 
 def find_git():
