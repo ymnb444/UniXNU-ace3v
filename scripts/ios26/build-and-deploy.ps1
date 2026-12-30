@@ -10,6 +10,7 @@ param(
     [string[]]$ExtraBootArgs = @()  # extra KEY=VAL arguments passed to repack_boot.py --arg
 )
 $ErrorActionPreference = "Stop"
+Write-Host "=== build-and-deploy v2 (with PortableGit auto-PATH, commit 17c86f0+) ===" -ForegroundColor Cyan
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Git may only exist inside WorkBuddy's bundled PortableGit (not on system PATH).
