@@ -10,6 +10,30 @@ param(
     [string[]]$ExtraBootArgs = @()  # extra KEY=VAL arguments passed to repack_boot.py --arg
 )
 $ErrorActionPreference = "Stop"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+# Git may only exist inside WorkBuddy's bundled PortableGit (not on system PATH).
+# Add BOTH cmd\ and mingw64\bin\ (remote-https and git-credential-manager live in mingw64\bin).
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    $pgCmdCandidates = @()
+    foreach ($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) {
+        if ($root) { $pgCmdCandidates += (Join-Path $root "Git\cmd") }
+    }
+    $wbPg = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA "Programs\WorkBuddy\versions\*\resources\vendor\PortableGit\cmd") -Directory -ErrorAction SilentlyContinue |
+        Sort-Object { $_.FullName } -Descending | ForEach-Object { $_.FullName }
+    $pgCmdCandidates += $wbPg
+    foreach ($cmdDir in $pgCmdCandidates) {
+        if (Test-Path (Join-Path $cmdDir "git.exe")) {
+            $mingwBin = Join-Path (Split-Path -Parent $cmdDir) "mingw64\bin"
+            $env:Path = "$cmdDir;$mingwBin;$env:Path"
+            Write-Host "Using Git from: $cmdDir" -ForegroundColor DarkGray
+            break
+        }
+    }
+}
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    throw "git.exe not found on PATH or in bundled PortableGit. Install Git for Windows or run from Git Bash."
+}
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $DeviceRepo = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path
@@ -47,7 +71,10 @@ Write-Host "Device commit: $devSha" -ForegroundColor Green
 Write-Host "CI commit    : $ciSha" -ForegroundColor Green
 
 # Obtain token in memory only via GCM (interactive login already completed by git push above).
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
 $credLines = "protocol=https`nhost=github.com`n`n" | & git credential fill 2>$null
+$ErrorActionPreference = $prevEap
 $token = ""
 foreach ($ln in $credLines) { if ($ln -like "password=*") { $token = $ln.Substring(9) } }
 if (-not $token) {
