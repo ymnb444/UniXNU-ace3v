@@ -10,7 +10,7 @@ param(
     [string[]]$ExtraBootArgs = @()  # extra KEY=VAL arguments passed to repack_boot.py --arg
 )
 $ErrorActionPreference = "Stop"
-Write-Host "=== build-and-deploy v2 (with PortableGit auto-PATH, commit 17c86f0+) ===" -ForegroundColor Cyan
+Write-Host "=== build-and-deploy v3 (PortableGit auto-PATH + system proxy) ===" -ForegroundColor Cyan
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # Git may only exist inside WorkBuddy's bundled PortableGit (not on system PATH).
@@ -34,6 +34,32 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
 }
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "git.exe not found on PATH or in bundled PortableGit. Install Git for Windows or run from Git Bash."
+}
+
+# Inherit Windows system proxy (git/curl ignore registry ProxyServer and time out on github.com:443 without it).
+if (-not $env:HTTPS_PROXY -and -not $env:https_proxy) {
+    try {
+        $inet = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings" -ErrorAction Stop
+        if ($inet.ProxyEnable -eq 1 -and $inet.ProxyServer) {
+            $ps = [string]$inet.ProxyServer
+            # Handle "http=host:port;https=host:port" or bare "host:port"
+            if ($ps -match "https=([^;]+)") { $proxyAddr = $Matches[1] }
+            elseif ($ps -match "http=([^;]+)") { $proxyAddr = $Matches[1] }
+            else { $proxyAddr = $ps }
+            if ($proxyAddr -notmatch "^https?://") { $proxyAddr = "http://$proxyAddr" }
+            $env:HTTP_PROXY = $proxyAddr
+            $env:HTTPS_PROXY = $proxyAddr
+            $env:http_proxy = $proxyAddr
+            $env:https_proxy = $proxyAddr
+            if (-not $env:NO_PROXY) { $env:NO_PROXY = "127.0.0.1,localhost,::1" }
+            $env:GIT_CONFIG_COUNT = "1"
+            $env:GIT_CONFIG_KEY_0 = "http.proxy"
+            $env:GIT_CONFIG_VALUE_0 = $proxyAddr
+            Write-Host "Using system proxy for git/curl/GCM: $proxyAddr" -ForegroundColor DarkGray
+        }
+    } catch {
+        Write-Host "Could not read system proxy settings: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
 }
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
