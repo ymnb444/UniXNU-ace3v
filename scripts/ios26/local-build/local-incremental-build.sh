@@ -100,15 +100,24 @@ export GITHUB_TOKEN="${GITHUB_TOKEN:-}" UNIXNU_ACEE3V_ALLOW_PREGRESSION="1" UNIX
 echo "=== [4/6] Incremental build kernel (-j$(nproc)) ==="
 time ./unixnu build kernel -D device -j "$(nproc)"
 
-echo "=== [5/6] OSDictionary bl fix + local repack (split63 base) ==="
+echo "=== [5/6] OSDictionary bl fix + full payload staging (entry probe + HMAC seal) + local repack ==="
+# Same order as CI: OSDictionary fix on work/kernel/kernel.macho BEFORE ./unixnu build payload.
 python3 "$DEV_DIR/scripts/ios26/local-build/fix_osdictionary.py" "$WORK_OUT/kernel/kernel.macho"
 
-# Use same --data-ramdisk seed as CI only if building payload from scratch is desired; default:
-# repack split63.img (keeps verified seed_data36 inside scratch-data.img and exact DTB).
+IPS=$(ls -d out/ipsw/23F84 | head -1)
+python3 scripts/bundle-ipsw-trust.py /tmp/trustcache.bin \
+    "$IPS/094-54688-107.dmg.aea.trustcache" "$IPS/094-54806-109.dmg.aea.trustcache"
+truncate -s 32M /tmp/data-dummy.cdr
+FIXED_SEED=$(python3 -c "import hashlib;print(hashlib.sha256(b'ace3v-ios26-fixed-chipid-v1').hexdigest()[:16])")
+./unixnu build payload -D device --trust-cache /tmp/trustcache.bin \
+    --data-ramdisk /tmp/data-dummy.cdr --unique-chip-id "$FIXED_SEED"
+
+PAYLOAD_IMG=$(ls -d out/ace3v/*/*/payload/payload.img | head -1)
 mkdir -p "$WS/ios26-tools/out"
 LOCAL_BOOT="$WS/ios26-tools/out/boot_ace3v_ios26_local.img"
+# repack_boot.py swaps in the verified seed from split63 and aligns the kernel Data UUID with it (HMAC-checked).
 python3 "$DEV_DIR/scripts/ios26/repack_boot.py" --base "$BASE_IMG" \
-    --kernel "$WORK_OUT/kernel/kernel.macho" --out "$LOCAL_BOOT" "$@"
+    --payload-img "$PAYLOAD_IMG" --out "$LOCAL_BOOT" "$@"
 
 echo "=== [6/6] Done ==="
 echo "Local boot image: $LOCAL_BOOT"

@@ -15,9 +15,13 @@ Layout of UniXNU's split63 boot image (Android boot header v4, header_size=0x630
 import argparse
 import gzip
 import hashlib
+import hmac
 import json
+import re
 import struct
 import sys
+import uuid
+import zipfile
 import zlib
 from pathlib import Path
 
@@ -292,11 +296,206 @@ def split_kernel(km: bytes):
     return [km[:half], km[half:]]
 
 
+PAYLOADS_DIR = '/EFI/UniXNU/Payloads/'
+
+
+def kernel_is_split(fat: Fat32):
+    return '/efi/unixnu/payloads/kernel.macho.0' in fat.list_files()
+
+
 def extract_kernel(fat: Fat32):
-    base = '/EFI/UniXNU/Payloads/'
-    b0 = fat.read_file(base + 'kernel.macho.0')
-    b1 = fat.read_file(base + 'kernel.macho.1')
-    return b0 + b1
+    base = PAYLOADS_DIR
+    if kernel_is_split(fat):
+        return fat.read_file(base + 'kernel.macho.0') + fat.read_file(base + 'kernel.macho.1')
+    return fat.read_file(base + 'kernel.macho')
+
+
+def write_kernel_fat(fat: Fat32, km: bytes):
+    if kernel_is_split(fat):
+        b0, b1 = split_kernel(km)
+        fat.replace_existing(PAYLOADS_DIR + 'kernel.macho.0', b0)
+        fat.replace_existing(PAYLOADS_DIR + 'kernel.macho.1', b1)
+    else:
+        fat.replace_existing(PAYLOADS_DIR + 'kernel.macho', km)
+    if extract_kernel(Fat32(fat.to_bytes())) != km:
+        raise RuntimeError('FAT32 round-trip verification failed: kernel.macho mismatch!')
+
+
+def kernel_text_section_range(km: bytes):
+    """Locate __text file offset/size of com.apple.kernel inside a fileset Mach-O (or plain Mach-O)."""
+    magic, cpu, _sub, kind = struct.unpack_from('<4I', km, 0)
+    if magic != 0xFEEDFACF:
+        raise ValueError('Not a 64-bit Mach-O kernel')
+    hdr = 0
+    if kind == 12:  # MH_FILESET: find com.apple.kernel via LC_FILESET_ENTRY (0x80000035)
+        off = 32
+        ncmds = struct.unpack_from('<I', km, 16)[0]
+        for _ in range(ncmds):
+            cmd, csz = struct.unpack_from('<II', km, off)
+            if cmd == 0x80000035:
+                name_off = struct.unpack_from('<I', km, off + 24)[0]
+                end = km.index(b'\0', off + name_off)
+                if km[off + name_off:end] == b'com.apple.kernel':
+                    hdr = struct.unpack_from('<Q', km, off + 16)[0]
+                    break
+            off += csz
+        if not hdr:
+            raise ValueError('LC_FILESET_ENTRY com.apple.kernel not found')
+    off = hdr + 32
+    ncmds = struct.unpack_from('<I', km, hdr + 16)[0]
+    for _ in range(ncmds):
+        cmd, csz = struct.unpack_from('<II', km, off)
+        if cmd == 0x19:  # LC_SEGMENT_64
+            seg = km[off + 8:off + 24].split(b'\0', 1)[0]
+            nsects = struct.unpack_from('<I', km, off + 64)[0]
+            so = off + 72
+            for _s in range(nsects):
+                sname = km[so:so + 16].split(b'\0', 1)[0]
+                size = struct.unpack_from('<Q', km, so + 40)[0]
+                foff = struct.unpack_from('<I', km, so + 48)[0]
+                if sname == b'__text' and seg in (b'__TEXT_EXEC', b'__TEXT') and seg == b'__TEXT_EXEC':
+                    return foff, size
+                so += 80
+        off += csz
+    raise ValueError('__TEXT_EXEC __text section not found')
+
+
+def seed_volume_uuid(seed: bytes):
+    """Extract the single APFS volume UUID (APSB block bytes 240:256) from DBRDISK1 or raw APFS."""
+    uuids = set()
+    if seed[:8] == b'DBRDISK1':
+        _m, ver, ps = struct.unpack_from('<8sII', seed, 0)
+        logical, cnt = struct.unpack_from('<QQ', seed, 16)
+        if ver != 1 or ps != 4096:
+            raise ValueError(f'Unsupported DBRDISK1 header ver={ver} ps={ps}')
+        cursor = 32 + cnt * 16
+        for i in range(cnt):
+            off, length = struct.unpack_from('<QQ', seed, 32 + i * 16)
+            data = seed[cursor:cursor + length]
+            cursor += length
+            for at in range(0, len(data) - 4095, 4096):
+                b = data[at:at + 4096]
+                if b[32:36] == b'APSB':
+                    uuids.add(str(uuid.UUID(bytes=b[240:256])).upper())
+    else:
+        for at in range(0, len(seed) - 4095, 4096):
+            b = seed[at:at + 4096]
+            if b[32:36] == b'APSB':
+                uuids.add(str(uuid.UUID(bytes=b[240:256])).upper())
+    if len(uuids) != 1:
+        raise ValueError(f'Seed must contain exactly one APFS volume UUID, found {sorted(uuids)}')
+    return next(iter(uuids))
+
+
+UUID_RE = re.compile(rb'^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$')
+KNOWN_DATA_UUID_PLACEHOLDERS = [
+    b'292E72B9-7594-431D-ADBC-2D354CC918DD',
+    b'18AB5557-DC2D-469B-8758-855E60F5B0DF',
+]
+
+
+def find_compiled_data_uuid(km: bytes, explicit_old: str = None):
+    if explicit_old:
+        b = explicit_old.upper().encode()
+        if not UUID_RE.match(b):
+            raise ValueError(f'Bad --old-data-uuid format: {explicit_old}')
+        return b
+    # XNU_OWNER_DATA_VOLUME_UUID literal sits immediately before "owner-staged-apps" in kern_exec.c cstrings.
+    anchor = b'\x00owner-staged-apps\x00'
+    at = km.find(anchor)
+    if at >= 36:
+        cand = km[at - 36:at]
+        if UUID_RE.match(cand):
+            return cand
+    for ph in KNOWN_DATA_UUID_PLACEHOLDERS:
+        if ph in km:
+            return ph
+    raise ValueError('Cannot locate compiled XNU_OWNER_DATA_VOLUME_UUID string in kernel; pass --old-data-uuid')
+
+
+def verify_kernel_hmac_if_meta(fat: Fat32, km: bytes):
+    """Verify corecrypto POST HMAC from crypto-hmac.json metadata; returns True if verified."""
+    try:
+        meta = json.loads(fat.read_file(PAYLOADS_DIR + 'kernel.macho.crypto-hmac.json'))
+    except Exception:
+        return None
+    co, cb, ho = int(meta['code_file_offset'], 16), int(meta['code_bytes']), int(meta['hmac_file_offset'], 16)
+    calc = hmac.digest(b'\0', km[co:co + cb], 'sha256')
+    stored = km[ho:ho + 32]
+    return calc == stored and calc.hex() == meta.get('hmac_sha256', stored.hex())
+
+
+def bind_kernel_to_seed(fat: Fat32, old_data_uuid: str = None):
+    """Make kernel's XNU_OWNER_DATA_VOLUME_UUID equal the embedded scratch-data.img volume UUID."""
+    seed = fat.read_file(PAYLOADS_DIR + 'scratch-data.img')
+    suuid = seed_volume_uuid(seed)
+    km = extract_kernel(fat)
+    cur = find_compiled_data_uuid(km, old_data_uuid)
+    print(f'Seed volume UUID: {suuid}; kernel current UUID: {cur.decode()}')
+    if cur.decode() == suuid:
+        ok = verify_kernel_hmac_if_meta(fat, km)
+        if ok is False:
+            raise RuntimeError('Kernel POST HMAC mismatch BEFORE patching; refusing to repack')
+        print('Kernel Data UUID already matches seed (no byte patch needed).')
+        return suuid
+
+    # Refuse to touch anything inside the hashed __text section.
+    ts_off, ts_len = kernel_text_section_range(km)
+    hmac_ok_before = verify_kernel_hmac_if_meta(fat, km)
+    if hmac_ok_before is False:
+        raise RuntimeError('Kernel POST HMAC mismatch BEFORE patching; refusing to repack')
+    cnt = km.count(cur)
+    if cnt == 0 or cnt > 8:
+        raise RuntimeError(f'Unexpected occurrence count {cnt} for kernel Data UUID {cur!r}')
+    new_km = km.replace(cur, suuid.encode('ascii'))
+    if len(new_km) != len(km):
+        raise RuntimeError('UUID patch changed kernel length')
+    for pos in [m.start() for m in re.finditer(re.escape(cur), km)]:
+        if ts_off <= pos < ts_off + ts_len:
+            raise RuntimeError(f'UUID string at {pos:#x} overlaps hashed __text [{ts_off:#x}, {ts_off + ts_len:#x})')
+    if new_km[ts_off:ts_off + ts_len] != km[ts_off:ts_off + ts_len]:
+        raise RuntimeError('__text code section changed during UUID patch')
+
+    write_kernel_fat(fat, new_km)
+    hmac_ok_after = verify_kernel_hmac_if_meta(fat, new_km)
+    if hmac_ok_after is False:
+        raise RuntimeError('Kernel POST HMAC failed AFTER UUID patch')
+    # Keep metadata report's whole-file sha in sync (informational report, HMAC fields unchanged).
+    try:
+        meta = json.loads(fat.read_file(PAYLOADS_DIR + 'kernel.macho.crypto-hmac.json'))
+        meta['kernel_sha256'] = hashlib.sha256(new_km).hexdigest()
+        fat.replace_existing(PAYLOADS_DIR + 'kernel.macho.crypto-hmac.json',
+                             (json.dumps(meta, indent=2) + '\n').encode('utf-8'))
+    except KeyError:
+        pass
+    print(f'Patched kernel Data UUID ({cnt} site(s)) -> {suuid}; __text unchanged; HMAC verified={hmac_ok_after}')
+    return suuid
+
+
+def load_fat32_image_bytes(raw: bytes):
+    """Slice a FAT32 filesystem out of a raw payload.img (FAT32 normally starts at offset 0)."""
+    for off in range(0, min(len(raw), 4 << 20), 512):
+        if raw[off + 82:off + 90] == b'FAT32   ' or raw[off + 54:off + 62] == b'FAT32   ':
+            bps = struct.unpack_from('<H', raw, off + 11)[0]
+            tot = struct.unpack_from('<I', raw, off + 32)[0]
+            psize = tot * bps if tot and bps == 512 else 160 << 20
+            if off + psize <= len(raw):
+                return raw[off:off + psize]
+            return raw[off:]
+    raise ValueError('FAT32 BPB not found in payload image')
+
+
+def fat32_bytes_from_artifact(zip_path: Path):
+    with zipfile.ZipFile(zip_path, 'r') as zf:
+        matches = [n for n in zf.namelist()
+                   if n.replace('\\', '/').endswith('/payload/payload.img') or n == 'payload/payload.img']
+        if not matches:
+            raise ValueError(f'No payload/payload.img inside {zip_path}; entries sample: {zf.namelist()[:10]}')
+        if len(matches) > 1:
+            matches.sort(key=len)
+        raw = zf.read(matches[0])
+        print(f'Read {matches[0]} from artifact zip ({len(raw):,} bytes)')
+        return load_fat32_image_bytes(raw)
 
 
 def build_boot_from_parts(hdr_page, raw, dtb):
@@ -315,8 +514,18 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--base', type=Path, default=Path(r'C:\Users\Administrator\Doubao\chats\2026-12-21\new-chat-32\ios26\boot_ace3v_ios26_split63.img'),
                     help='base boot image (default: split63)')
-    ap.add_argument('--kernel', type=Path, help='new full kernel.macho (will be split into .0/.1)')
-    ap.add_argument('--replace', action='append', default=[], metavar='FAT_PATH=LOCAL_FILE',
+    ap.add_argument('--kernel', type=Path, help='new full kernel.macho (will be split into .0/.1 if FAT uses split layout)')
+    ap.add_argument('--ci-artifact', type=Path,
+                    help='downloaded GitHub artifact .zip: use its payload/payload.img FAT32 (.adt/toml/trustcache all fresh), '
+                         'then auto-sync seed from --base and bind kernel Data UUID')
+    ap.add_argument('--payload-img', type=Path,
+                    help='raw CI/local payload.img: use its FAT32 contents (same as --ci-artifact but uncompressed file)')
+    ap.add_argument('--seed', type=Path, help='Data seed file (scratch-data.img) to embed; overrides default seed sync')
+    ap.add_argument('--no-seed-sync', action='store_true',
+                    help='when using --ci-artifact/--payload-img, do NOT copy seed from --base into the new FAT32')
+    ap.add_argument('--no-uuid-bind', action='store_true', help='skip automatic kernel Data UUID <-> seed UUID alignment')
+    ap.add_argument('--old-data-uuid', help='explicit current kernel Data UUID string to replace (auto-detected by default)')
+    ap.add_argument('--replace', '--set-file', action='append', default=[], metavar='FAT_PATH=LOCAL_FILE',
                     help='replace an arbitrary file inside embedded payload.img')
     ap.add_argument('--arg', action='append', default=[], metavar='NAME[=VAL]',
                     help='set/override a kernel boot argument in unixnu.toml args')
@@ -329,10 +538,10 @@ def main():
     parts = unpack_boot(args.base)
     if parts['payload'] is None:
         sys.exit('Embedded FAT32 payload.img not found at expected offset')
+    base_fat = Fat32(parts['payload'])
 
-    fat = Fat32(parts['payload'])
     if args.extract_kernel:
-        km = extract_kernel(fat)
+        km = extract_kernel(base_fat)
         args.extract_kernel.parent.mkdir(parents=True, exist_ok=True)
         args.extract_kernel.write_bytes(km)
         print(f'Extracted kernel.macho: {len(km)} bytes sha256={hashlib.sha256(km).hexdigest()} -> {args.extract_kernel}')
@@ -340,20 +549,40 @@ def main():
         args.extract_payload.parent.mkdir(parents=True, exist_ok=True)
         args.extract_payload.write_bytes(parts['payload'])
         print(f'Extracted payload.img ({len(parts["payload"])} bytes) -> {args.extract_payload}')
-    if (args.extract_kernel or args.extract_payload) and not (args.kernel or args.replace or args.arg or args.del_arg or args.out):
+    if (args.extract_kernel or args.extract_payload) and not (
+        args.kernel or args.replace or args.arg or args.del_arg or args.out or args.ci_artifact or args.payload_img or args.seed
+    ):
         return
 
-    fat = Fat32(parts['payload'])
+    if args.ci_artifact and args.payload_img:
+        sys.exit('Use only one of --ci-artifact or --payload-img')
+
+    expected_kernel = None
+    if args.ci_artifact:
+        fat = Fat32(fat32_bytes_from_artifact(args.ci_artifact))
+    elif args.payload_img:
+        fat = Fat32(load_fat32_image_bytes(args.payload_img.read_bytes()))
+    else:
+        fat = Fat32(parts['payload'])
+
+    # Seed handling: with a fresh CI payload.img, scratch-data.img is the useless 32 MiB zero dummy; replace it.
+    seed_path = None
+    if args.seed:
+        seed_bytes = args.seed.read_bytes()
+        fat.replace_existing(PAYLOADS_DIR + 'scratch-data.img', seed_bytes)
+        seed_path = f'file {args.seed}'
+    elif (args.ci_artifact or args.payload_img) and not args.no_seed_sync:
+        seed_bytes = base_fat.read_file(PAYLOADS_DIR + 'scratch-data.img')
+        suuid_check = seed_volume_uuid(seed_bytes)
+        fat.replace_existing(PAYLOADS_DIR + 'scratch-data.img', seed_bytes)
+        seed_path = f'--base seed (volume {suuid_check})'
+        print(f'Synced seed from --base into new payload ({len(seed_bytes):,} bytes, APFS UUID {suuid_check})')
+
     if args.kernel:
         km = args.kernel.read_bytes()
-        b0, b1 = split_kernel(km)
-        print(f'New kernel.macho: {len(km):,} bytes -> .0 {len(b0):,} + .1 {len(b1):,}')
-        fat.replace_existing('/EFI/UniXNU/Payloads/kernel.macho.0', b0)
-        fat.replace_existing('/EFI/UniXNU/Payloads/kernel.macho.1', b1)
-        # Verify immediately after writing FAT.
-        chk = extract_kernel(Fat32(fat.to_bytes()))
-        if chk != km:
-            sys.exit('FAT32 round-trip verification failed: kernel.macho mismatch!')
+        print(f'New kernel.macho: {len(km):,} bytes')
+        write_kernel_fat(fat, km)
+        expected_kernel = km
 
     for spec in args.replace:
         if '=' not in spec:
@@ -402,6 +631,15 @@ def main():
             sys.exit('args = line not found in unixnu.toml')
         fat.replace_existing('/EFI/UniXNU/unixnu.toml', ('\n'.join(new_lines) + '\n').encode('utf-8'))
 
+    if not args.no_uuid_bind:
+        try:
+            bind_kernel_to_seed(fat, args.old_data_uuid)
+        except Exception as e:
+            sys.exit(f'Data seed / kernel UUID binding check failed: {e}')
+
+    if expected_kernel is not None:
+        expected_kernel = extract_kernel(fat)
+
     raw = bytearray(parts['raw'])
     new_pay = fat.to_bytes()
     raw[PAYLOAD_OFFSET:PAYLOAD_OFFSET + len(new_pay)] = new_pay
@@ -417,8 +655,13 @@ def main():
         sys.exit('Verification failed: DTB changed')
     if chk['raw'][:PAYLOAD_OFFSET] != parts['raw'][:PAYLOAD_OFFSET]:
         sys.exit('Verification failed: Shim or UEFI FD changed')
-    if args.kernel and extract_kernel(Fat32(chk['payload'])) != args.kernel.read_bytes():
+    if expected_kernel is not None and extract_kernel(Fat32(chk['payload'])) != expected_kernel:
         sys.exit('Verification failed: repacked kernel.macho mismatch')
+    if seed_path is not None:
+        out_seed = Fat32(chk['payload']).read_file(PAYLOADS_DIR + 'scratch-data.img')
+        in_seed = Fat32(fat.to_bytes()).read_file(PAYLOADS_DIR + 'scratch-data.img')
+        if out_seed != in_seed:
+            sys.exit('Verification failed: embedded scratch-data.img changed')
 
     print(f'Packed & verified: {out_path} ({len(out_bytes):,} bytes, sha256={hashlib.sha256(out_bytes).hexdigest()})')
 

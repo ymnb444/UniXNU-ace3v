@@ -508,6 +508,9 @@ def kernel_c_includes():
         if a.startswith('-I') and len(a) > 2:
             add_dir('-I', a[2:])
         i += 1
+    # libsa holds the private <types.h> pulled in by osfmk/string.h under MACH_KERNEL_PRIVATE.
+    add_dir('-I', str(ROOT / '.cache/xnu-work/osfmk/libsa'))
+    add_dir('-I', str(ROOT / '.cache/xnu-work/libsa'))
     return tuple(flags)
 
 

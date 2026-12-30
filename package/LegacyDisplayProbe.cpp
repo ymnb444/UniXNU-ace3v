@@ -702,8 +702,6 @@ static void ukeWriteSpringBoardNoWatchdogs(void) {
 // split57: retry from a kernel thread starting at probe time so the plists land the moment OwnerData is mounted,
 // long before launchd/cfprefsd/SpringBoard read preferences.
 // split65: screen HUD on GOP scanout + process-name lookup (no hardcoded pids) + unmapped stub telemetry.
-extern "C" int vsnprintf(char *str, unsigned long size, const char *format, __builtin_va_list ap);
-extern "C" int snprintf(char *str, unsigned long size, const char *format, ...);
 extern "C" uint64_t unixnu_unmapped_total __attribute__((weak_import));
 extern "C" uint64_t unixnu_unmapped_last_lr __attribute__((weak_import));
 
