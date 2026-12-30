@@ -2078,3 +2078,70 @@ core `.gitmodules`/gitlinks及设备feeds现指向远端可获取的已验收依
   - 打包 `boot_ace3v_ios26_split10.img` 28,016,640 B，SHA-256 `48cdf05841a566c653c47f5575fde1ccf46ef34fa932d7ef7abe14fed9714824`，已放 Windows `ios26\`；kernel SHA `e907490b…`，payload SHA `3d63ba79…`。
   - 该桩仅为诊断，用于观察不 panic 后用户态卡在 backboardd/SpringBoard 还是新 panic；真正进桌面仍需完成 `IOMobileFramebufferLegacy` 显示后端（旧 iPadOS 27 线使用的 `NativeLegacyDisplay`/GOP/Adreno 桥接需要按 iPhone17,2 iOS 26.5.2 ABI 重新生成 fixture 并适配）。
 - **设备状态**：手机停在 split9 的 framebuffer 空指针 panic 屏，ADB/fastboot 不可见；用户手动重启进 fastboot 后即可刷入 split10 验证。
+
+## 2026-12-30：iOS 26.5.2 23F84 显示链路 bring-up 进度（split41–split64b，阶段性停在这里）
+
+**一句话状态**：一加 Ace 3V（PJF110 / SM7675 / serial `24e82a29`）跑 iPhone 16 Pro Max（iPhone17,2 / D94AP）
+iOS 26.5.2（23F84）用户态，**纯 CPU 软渲染路线（不碰 GPU）**。显示链路已通、能上屏出帧，但只出 2–3 帧
+（~103–145 s）后 SpringBoard 就不再提交新帧；实测 SpringBoard CPU 空转（0.02%），**是在“等”不是“算不过来”**。
+设备全程只用 `fastboot boot` 临时启动，**未写任何分区**。
+
+### 里程碑（均已在 main：`UniXNU-ace3v` 到 `c8bec80`）
+
+- **split41–49**：swap/retire 修复（`supportedFrameInfo` diversity 0xbd70、`activateOnlyPendingSwap`、`ukeFenceProbe` 走普通 GOP 路径）
+  → swap 能 retire，苹果 logo 首次上屏（**歪 + 扁**，挂起不管）。
+- **split50–54**：定位显示客户端是 backboardd(pid 62)；SpringBoard[28] 被 SIGKILL（`sheng-exit ... status 0x9`）；
+  黑屏是 iOS 自己提交 blank swap（`swap N accepted=1 reason=5 surface=0`）；split54 还原 selector trace。
+- **split55–58**：内核写 `com.apple.springboard.plist` 等（BKNoWatchdogs、FBDisableWatchdog、FBLaunchWatchdogScale、
+  SBAutoLockTime=-1 …）；split57 起用 kernel 线程 `ukePrefsThread` 每 200 ms 重试直到 OwnerData 挂载后写成功；
+  split58 + plist chown 501:501 0600、blank skip（`ukeBlankSkip`，`retireSwap(request,true,0)` 不填黑帧）。
+  用户当时看到白底 “swipe up to upgrade”、约 30 s 后消失（=自动息屏，对应 UniXNU skip-setup 文档的 30 s 灭屏说明）。
+- **split59**：按 UniXNU `--no-auto-dim` 文档加 `SBDisableAutoDim` / `SBDontDimOrLockOnAC` / `SBDisableIdleSleep`；
+  加 `com.apple.purplebuddy`、`purplebuddy.notbackedup`、`managedconfiguration.notbackedup` 三个 plist。
+- **split60**：写 `com.apple.migration`（`LastSystemVersion=23F84`、`DMUserDataDisposition.buildVersion=23F84`）。
+- **split61**：`board.toml` + RamBlock：去掉每次磁盘 IO 一条 IOLog 的洪水（`doAsyncRW` 只留 `c<8 || c%4096==0`），HB 心跳 3 s→30 s。
+  日志 2 万行→3290 行；4 次 swap（108.3/109.0/144.8/145.5 s）之后无帧；**SpringBoard 不再被杀**。
+- **split62**：`sheng-exc-name=backboardd,chronod`（静音 liveactivitiesd 崩溃转储 800+ 行/boot）；
+  `uke-display-trace=1` 打显示 IOUserClient selector 调用轨迹（54 行/轮）：
+  客户端只有 pid 62（backboardd）和 pid 111（开机 logo）；backboardd 101–103 s 初始化 selectors
+  （25/12/79/6/27/84/50/82/4/68/5/3/6，多数 OK 或 e00002c7 unsupported，sel=3 返回 e00002bc NotReady），
+  之后 **3 次 swap：102.1 / 139.9 / 140.3 s**（sel=5，1416 字节结构体），**140.3 s 后到 676 s 再没调过任何显示接口**；
+  全程**无 selector 72** → 无 vsync 客户端（`vsync=0 sent=0 arms=0`）。
+- **split63**：写 `com.apple.Accessibility.plist`（ReduceMotionEnabled/ReduceTransparency 等）；加 30 s CPU 采样
+  （`task_info(TASK_ABSOLUTETIME_INFO)`，打印 SpringBoard(28)/backboardd(62) 每 30 s 的 user/sys ticks，`UKE CPU 30s:`）。
+  实测：**134–164 s SpringBoard 烧 1.15 s user + 2.10 s sys（≈单核 11%）**，之后到 1305 s 一直
+  **sb ≈ 3.0+3.4 ms/30 s（0.02%）、bb ≈ 11.4+27 ms/30 s（0.13%）** → 空转。7 个 plist 44.34 s 全 err=0；
+  本轮 2 次 swap（103.65 / 105.13 s），到 1305 s 无新帧，无 sheng-exc。
+- **split64 / split64b（未验证）**：加线程等待探针 `ukeTaskThreadsDump`（遍历 `task->threads`，打印
+  `UKE TH <tag> id=.. we=.. wq=.. wr=..` 线程 wait_event/waitq）。split64 的 CI `52592457341` 失败：
+  XNU 导出头里 `struct thread` 被 `MACH_KERNEL_PRIVATE` 挡住（incomplete type）+ `task_unlock` 未声明；
+  split64b 在 `LegacyDisplayProbe.cpp` 头部 `#define MACH_KERNEL_PRIVATE 1` / `XNU_KERNEL_PRIVATE 1` 重新推了
+  CI run `52594642983`（19:17Z dispatch）——**失败**：定义私有宏后 `osfmk/string.h:54 #include <types.h>` 在导出头目录里找不到 `types.h`
+  （导出头环境没有内核源码的 include path）→ 要么给 compile_cpp 加 `-I`（xnu-work/bsd 等），要么换别的方式做线程探针。产物未下载、未刷。
+
+### 已确认的结论 / 已排除
+
+- 不是“帧慢/渲染慢”：这是 145 s 后 **没有任何新的 swap 提交**，SpringBoard 活着但 CPU 空转（在等某个事件）。
+- 不是 watchdog 杀 SpringBoard（split61 起没有 `sheng-exit`）；`swipe up to upgrade` 在 migration 键写入后消失。
+- ReduceMotion/ReduceTransparency 写了没效果。
+- 对比参考：ios-sweet（Redmi Note 10 Pro / SD732G / iOS 16.7，CPU 软渲染 20–30 fps）4–5 分钟到锁屏；
+  Redmi Note 12 4G（SD685）3 分钟；Lumia 950 XL ~3 分钟；POCO X5 Pro ~20 s。**我们 44 s 到 ROOTFS、103 s 出第一帧**，不是慢，是卡住。
+- 下一步（恢复时）：拿 split64b 产物 → 看日志里 `UKE TH` 行（`wait_event`/`waitq`）判断 SpringBoard 在等什么；
+  另外 GPU 路线（A732，参考 Allenwdk/Adreno735 + NativeMetal）是另一个备选方向。
+
+### 复现要点
+
+- CI：`UniXNU-ci` 工作流 `ace3v-kernel-ios26.yml`（dispatch `ref=main`）→ artifact `ace3v-kernel-linux` →
+  解出 `ace3v/ios-26.5.2-23F84/ace3v_ios26/payload/payload.img` → `apply_seed.py`（seed_data36.img,
+  UUID `A6E95CC9-EAC3-4FFA-AD04-321064614A14`）→ `pack_split.py` → 得 `boot_ace3v_ios26_splitNN.img`。
+- 刷机：TWRP 下 `adb reboot bootloader` → `fastboot boot boot_ace3v_ios26_splitNN.img`（fastboot 34.0.5）。
+  偶发 panic：`offline scratch Data mount failed: 2`（“偏移地址”屏），重刷即可。
+- 日志：UkeLastLog 窗口在 userdata（`lba 61297659` 起 8192 块=32 MiB）；TWRP 下
+  `adb shell "tail -c 33554432 /dev/block/by-name/userdata > /tmp/ukelogN.bin"` → `adb pull` →
+  `decode-ukelog.py ukelogN.bin -o out.log --all`。注意：**每次 boot 的 seq 从 0 开始**，环形区里还会残留上次 boot 的旧记录，
+  要按 seq/时间戳边界（如“本 boot 最后一条 `UKE CPU 30s` 的 seq”）截出当前 boot 的部分再分析。
+- 最近镜像：`boot_ace3v_ios26_split63.img` 28,644,666 B，SHA-256
+  `be4effa6968597bc2b0858df030c275cceb4944cb1e6ef1ed6b72ce9aeb45188`，CDN `https://aka.doubaocdn.com/s/UDp3EDNRIN`
+  （split62：`e0a9afe6…` / `https://aka.doubaocdn.com/s/oPJ9s2CODD`；split61：`2e4d9de2…` / `https://aka.doubaocdn.com/s/QhVMrPI0qt`）。
+- 关键文件：`package/LegacyDisplayProbe.cpp`（7 个 plist 写入 + `ukePrefsThread` + CPU 采样 + 线程探针）、
+  `scripts/build-native-legacy-display-23f84.py`、`board.toml`（`sheng-exc-name=backboardd,chronod`、`uke-display-trace=1` 等）。
