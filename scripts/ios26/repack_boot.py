@@ -425,9 +425,42 @@ def verify_kernel_hmac_if_meta(fat: Fat32, km: bytes):
     return calc == stored and calc.hex() == meta.get('hmac_sha256', stored.hex())
 
 
+def sync_adt_ramdisk_marker(fat: Fat32, seed: bytes):
+    """Match ADT /chosen/memory-map Ramdisk entry kind to the seed format.
+
+    A DBRDISK1 compressed seed MUST be marked PackedRAMDisk so DarwinBoot unpacks it;
+    raw APFS seeds MUST be marked RAMDisk. CI default board.toml writes RAMDisk while
+    we embed the DBRDISK1 seed from split63, which otherwise boots XNU on a raw 1 MiB
+    DBRDISK1 blob and hangs before console (frozen menu pixels left on screen).
+    """
+    adt_path = PAYLOADS_DIR + 'kernel.macho.adt'
+    adt = bytearray(fat.read_file(adt_path))
+    want_packed = seed[:8] == b'DBRDISK1'
+    target = b'PackedRAMDisk\x00\x00\x00' if want_packed else b'RAMDisk' + b'\x00' * 9
+    assert len(target) == 16
+    idx = adt.find(b'memory-map\x00')
+    if idx < 0:
+        raise RuntimeError('ADT /chosen/memory-map property not found')
+    # Property layout here: name 'memory-map\0' padded to 12 bytes, then 16-byte slot 0.
+    slot_off = idx + 12
+    cur = bytes(adt[slot_off:slot_off + 16])
+    if cur.startswith(b'PackedRAMDisk\x00'):
+        have_packed = True
+    elif cur.startswith(b'RAMDisk\x00'):
+        have_packed = False
+    else:
+        raise RuntimeError(f'Unexpected memory-map slot 0 bytes: {cur!r}')
+    if have_packed != want_packed:
+        adt[slot_off:slot_off + 16] = target
+        fat.replace_existing(adt_path, bytes(adt))
+        print(f'ADT memory-map slot0 fixed: {"RAMDisk" if have_packed else "RAMDisk(raw)"} -> '
+              f'{"PackedRAMDisk" if want_packed else "RAMDisk"} (matches {"DBRDISK1" if want_packed else "raw"} seed)')
+
+
 def bind_kernel_to_seed(fat: Fat32, old_data_uuid: str = None):
     """Make kernel's XNU_OWNER_DATA_VOLUME_UUID equal the embedded scratch-data.img volume UUID."""
     seed = fat.read_file(PAYLOADS_DIR + 'scratch-data.img')
+    sync_adt_ramdisk_marker(fat, seed)
     suuid = seed_volume_uuid(seed)
     km = extract_kernel(fat)
     cur = find_compiled_data_uuid(km, old_data_uuid)
