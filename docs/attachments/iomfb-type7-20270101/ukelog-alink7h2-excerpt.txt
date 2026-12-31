@@ -1,0 +1,150 @@
+# Filtered excerpt from ukelog-alink7h2-20270101-020429-last.txt (12992 total lines)
+
+## Panic / PAC lines count = 4
+[   24.999941]: debug_log_init: Error!! gPanicBase is still not initialized
+[   25.004854]: debug_log_init: Error!! gPanicBase is still not initialized
+[   39.958679]: /usr/libexec/DumpPanic[49] ==> (apply-protobox)/usr/libexec/keybagd[47] ==> (apply-protobox)Profile com.apple.driverkitd extends autobox but no autobox profile available for its executable/usr/libexec/driverkitd[75] ==> com.apple.driverkitd/usr/libexec/thermalmonitord[58] ==> temporary-sandbox/usr/libexec/watchdogd[53] ==> (apply-protobox)/usr/libexec/remoted[46] ==> temporary-sandboxProfile notifyd extends autobox but no autobox profile available for its executable/usr/sbin/notifyd[97] ==> notifyd/usr/libexec/configd[38] ==> (apply-protobox)[System Event] [959910183] [INFO] [Subsystem: launchd] [Event: sysstatuscheck] Doing boot task
+[  145.558516]: UkeLastLog: cmdline len=972 autoreset=0/0 tail=line-mobile-graphics-load=1 ml-timeout-lock-panic-scale=40 use_contiguous_hint=0
+
+## UKE ALINK (total 264, first 15 + every 20th + last 15)
+[   33.197030]: UKE ALINK worker started
+[   57.920330]: Sandbox: no system container path found for ID "com.apple.mobileactivationd"Sandbox: no system group container path found for group "systemgroup.com.apple.mobileactivationd"/usr/libexec/mobileactivationd[136] ==> mobileactivationdSandbox: calls
+[   58.409604]: UKE ALINK link7 unresolved attempt=1 iomfb=23585d000 t5cb=1e760002358896d4 t7cb=ad6000023585eaec
+[   60.100575]: /System/Library/PrivateFrameworks/AutomationMode.framework/automationmode-writer[163] ==> (apply-protobox)/usr/libexec/installd[164] ==> installd/System/Library/Frameworks/WirelessInsights.framework/Support/wirelessinsightsd[165] ==> temporary-
+[   60.529223]: UKE ALINK link7 unresolved attempt=2 iomfb=23585d000 t5cb=1e760002358896d4 t7cb=ad6000023585eaec
+[   62.461428]: /usr/libexec/frauddefensed[198] ==> autoboxSandbox: no application group container found for group "group.com.apple.replicatord"/System/Library/PrivateFrameworks/ReplicatorCore.framework/Support/replicatord[199] ==> temporary-sandbox1 duplicate
+[   62.653357]: UKE ALINK link7 unresolved attempt=3 iomfb=23585d000 t5cb=1e760002358896d4 t7cb=ad6000023585eaec
+[   64.764261]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[   64.779194]: UKE ALINK link7 unresolved attempt=4 iomfb=23585d000 t5cb=1e760002358896d4 t7cb=ad6000023585eaec
+[   66.986923]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[   66.987077]: UKE ALINK link7 unresolved attempt=5 iomfb=23585d000 t5cb=1e760002358896d4 t7cb=ad6000023585eaec
+[   69.080384]: System Policy: UserEventAgent(25) deny(1) file-read-metadata /private/var/mobile/Library/HealthSystem Policy: UserEventAgent(25) deny(1) file-read-data /private/var/mobile/Library/HealthSystem Policy: UserEventAgent(25) deny(1) file-read-metada
+[   69.089226]: UKE ALINK link7 unresolved attempt=6 iomfb=23585d000 t5cb=1e760002358896d4 t7cb=ad6000023585eaec
+[   71.187048]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[   71.201458]: UKE ALINK link7 unresolved attempt=7 iomfb=23585d000 t5cb=1e760002358896d4 t7cb=ad6000023585eaec
+[   77.596481]: UKE ALINK link7 unresolved attempt=10 iomfb=23585d000 t5cb=1e760002358896d4 t7cb=ad6000023585eaec
+[  117.579996]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  155.365740]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  192.592705]: Sandbox: no system group container path found for group "systemgroup.com.apple.logd_helper.FTABHarvest"/usr/sbin/bluetoothd[384] ==> BTServerUKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  230.939821]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  268.737018]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  308.634402]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  346.436222]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  384.235641]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  422.029357]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  459.839982]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  497.640355]: UKE ALINK link7 unresolved attempt=210 iomfb=23585d000 t5cb=1e760002358896d4 t7cb=ad6000023585eaec
+[  516.546153]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  518.644876]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  518.645048]: UKE ALINK link7 unresolved attempt=220 iomfb=23585d000 t5cb=1e760002358896d4 t7cb=ad6000023585eaec
+[  520.743976]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  522.841846]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  524.942814]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  527.039412]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  529.141790]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  531.237961]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  533.337620]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  535.438231]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  537.536003]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  539.637163]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+[  539.637330]: UKE ALINK link7 unresolved attempt=230 iomfb=23585d000 t5cb=1e760002358896d4 t7cb=ad6000023585eaec
+[  541.738907]: UKE ALINK scan cands=0 execRanges=1 bestScore=0 bestCount=0 bestNsig=0 first=0 scanned=0MB
+
+## UKE VT (first 2 + last 2 of 228)
+[   33.217132]: UKE VT fb=0xfffffff57deff000 vt=fffffff007d20810 s304=fffffff00afb7c68 s348=fffffff00afaa030
+[   38.316590]: UKE VT fb=0xfffffff57deff000 vt=fffffff007d20810 s304=fffffff00afb7c68 s348=fffffff00afaa030
+[ 1218.665015]: UKE VT fb=0xfffffff7826f0000 vt=fffffff007d20810 s304=fffffff00afb7c68 s348=fffffff00afaa030
+[ 1223.726775]: UKE VT fb=0xfffffff7826f0000 vt=fffffff007d20810 s304=fffffff00afb7c68 s348=fffffff00afaa030
+
+## UKE TL non-empty count = 9
+[   37.890021]: /usr/libexec/keybagd[12] ==> (apply-protobox)UKE TL
+[   63.700575]: /usr/libexec/wifianalyticsd[215] ==> wifianalyticsd/usr/libexec/tailspind[217] ==> (apply-protobox)/usr/libexec/betaenrollmentd[219] ==> temporary-sandbox/usr/libexec/tvremoted[216] ==> tvremotedSandbox: no application group container found for group "group.com.apple.servicesintelligenced"Sandbox: no system container path found for ID "com.apple.fitcored"/System/Library/PrivateFrameworks/SeymourServices.framework/fitcored[218] ==> temporary-sandbox/usr/libexec/adprivacyd[220] ==> adtrackingdAutobox: fitcored(218) deny(1) sysctl-write vm.task_no_footprint_for_debugSandbox: adprivacyd(220) deny(1) file-write-create /private/var/mobile/Library/Application SupportSandbox: adprivacyd(220) deny(1) file-write-create /private/var/mobile/LibrarySandbox: adprivacyd(220) deny(1) file-write-create /private/var/mobileSandbox: adprivacyd(220) deny(1) file-write-create /private/varSandbox: adprivacyd(220) deny(1) file-write-create /privateSandbox: adprivacyd(220) deny(1) file-write-create /Sandbox: wirelessinsightsd(165) deny(1) file-read-data /private/var/mobile/Library/Preferences/com.apple.GEO.plist4 duplicate reports for Sandbox: wirelessinsightsd(165) deny(1) file-read-data /private/var/mobile/Library/Preferences/com.apple.GEO.plistSandbox: wirelessinsightsd(165) deny(1) file-write-create /private/var/mobile/Library/Caches/com.apple.Maps.Suggestions/usr/libexec/airplayd[221] ==> temporary-sandboxUKE TL
+[   80.091321]: Sandbox: no application group container found for group "group.com.apple.liveactivitiesd"/System/Library/PrivateFrameworks/SessionCore.framework/Support/liveactivitiesd[256] ==> temporary-sandboxAutobox: liveactivitiesd(256) deny(1) sysctl-write vm.task_no_footprint_for_debugUKE TL
+[  134.981049]: /usr/libexec/symptomsd-distributed[342] ==> (apply-protobox)UKE TL
+[  140.837994]: Sandbox: no application group container found for group "group.com.apple.Health"/System/Library/PrivateFrameworks/HealthPluginHost.framework/healthappd[350] ==> temporary-sandboxUKE TL
+[  145.602571]: /System/Library/Frameworks/ExtensionFoundation.framework/XPCServices/extensionkitservice.xpc/extensionkitservice[357] ==> pkd/Applications/MobilePhone.app/Extensions/PhoneFocus.appex/PhoneFocus[358] ==> containerUKE TL
+[  408.340160]: Sandbox: no system container path found for ID "com.apple.metrickitd"/usr/libexec/metrickitd[462] ==> metrickitd/System/Library/PrivateFrameworks/CloudTelemetry.framework/XPCServices/CloudTelemetryService.xpc/CloudTelemetryService[463] ==> temporary-sandboxUKE TL
+[  776.954008]: Sandbox: no system group container path found for group "systemgroup.com.apple.logd_helper.FTABHarvest"/usr/sbin/bluetoothd[651] ==> BTServerUKE TL
+[  979.484135]: /usr/libexec/aonsensed[712] ==> (apply-protobox)UKE TL
+
+## UKE NPORT (unique patterns sample, total 96)
+[   58.864531]: UKE NPORT pid=62 type=7 port=fffffff44b04e3e0 ref=0 linked=0
+
+## UKE CPU (total 47)
+[   58.573413]: /usr/libexec/audioanalyticsd[144] ==> (apply-protobox)/usr/libexec/dmd set rootless flags on /private/var/mobile/Library/dmd with flags=128Sandbox: no application group container found for group "group.com.apple.gamecenter"/usr/libexec/gamed[145] ==> gamedUKE CPU 30s: sb=28:1238654/35682538 bb=62:1765451/44331252 ticks
+[   88.270333]: UKE CPU frame done=1 req=0xfffffff44a645000 len=13749120
+[   88.372555]: UKE CPU frame done=2 req=0xfffffff57e135000 len=13749120
+[   88.445141]: UKE CPU frame done=3 req=0xfffffff57e135000 len=13749120
+[   90.302336]: Sandbox: no system group container path found for group "systemgroup.com.apple.logd_helper.FTABHarvest"/usr/sbin/bluetoothd[265] ==> BTServerUKE CPU 30s: sb=28:1377016/5011810 bb=62:4162396/34836262 ticks
+[  120.700159]: UKE CPU 30s: sb=28:59511/82149 bb=62:247284/516100 ticks
+[  124.789021]: UKE CPU frame done=4 req=0xfffffff57e135000 len=13749120
+[  151.048523]: UKE CPU 30s: sb=28:27161824/50493237 bb=62:1217050/3348642 ticks
+[  181.408835]: UKE CPU 30s: sb=28:107240/119460 bb=62:210475/427693 ticks
+[  211.747959]: UKE CPU 30s: sb=28:75549/93754 bb=62:253653/533272 ticks
+[  242.074302]: UKE CPU 30s: sb=28:73724/89716 bb=62:273372/607495 ticks
+[  272.399656]: UKE CPU 30s: sb=28:76581/106425 bb=62:290801/632530 ticks
+[  302.723417]: UKE CPU 30s: sb=28:71071/88663 bb=62:256457/554653 ticks
+[  333.050791]: UKE CPU 30s: sb=28:109960/110746 bb=62:287101/617377 ticks
+[  363.379723]: UKE CPU 30s: sb=28:71115/77812 bb=62:323692/700593 ticks
+[  393.706640]: UKE CPU 30s: sb=28:1439567/901281 bb=62:751088/1076942 ticks
+[  424.036135]: UKE CPU 30s: sb=28:71972/89008 bb=62:271597/572787 ticks
+[  454.364687]: UKE CPU 30s: sb=28:82559/90049 bb=62:280806/575397 ticks
+[  484.689753]: UKE CPU 30s: sb=28:72531/90130 bb=62:292888/647103 ticks
+[  515.016187]: UKE CPU 30s: sb=28:70871/88549 bb=62:277969/617895 ticks
+[  606.289116]: UKE CPU 30s: sb=486:69050/86148 bb=485:4246518/683144831 ticks
+[  636.653510]: UKE CPU 30s: sb=486:72309/91478 bb=485:4205444/687337400 ticks
+[  667.021802]: UKE CPU 30s: sb=486:73583/89544 bb=485:4214816/684184485 ticks
+[  697.390048]: UKE CPU 30s: sb=486:73034/94359 bb=485:4228203/683012858 ticks
+[  727.754459]: UKE CPU 30s: sb=486:67536/83122 bb=485:4252747/680676603 ticks
+[  758.125854]: UKE CPU 30s: sb=486:68971/88046 bb=485:4284625/682141390 ticks
+[  788.488059]: UKE CPU 30s: sb=486:64244/74571 bb=485:4230668/682775786 ticks
+[  818.849977]: UKE CPU 30s: sb=486:79252/100738 bb=485:4251346/683707037 ticks
+[  849.216175]: UKE CPU 30s: sb=486:66189/76248 bb=485:4250085/683548416 ticks
+[  879.582211]: UKE CPU 30s: sb=486:64225/83393 bb=485:4223030/684197683 ticks
+[  909.944286]: UKE CPU 30s: sb=486:57813/73200 bb=485:4221847/683508411 ticks
+[  940.312210]: UKE CPU 30s: sb=486:65558/68934 bb=485:4209643/684184209 ticks
+[  970.680167]: UKE CPU 30s: sb=486:63916/72686 bb=485:4284250/682319645 ticks
+[ 1001.050590]: UKE CPU 30s: sb=486:63446/78393 bb=485:4269392/681885515 ticks
+[ 1031.415556]: UKE CPU 30s: sb=486:103415/96302 bb=485:4251242/683847809 ticks
+[ 1061.775665]: UKE CPU 30s: sb=486:68503/79544 bb=485:4242788/683657313 ticks
+[ 1092.138507]: UKE CPU 30s: sb=486:70602/87870 bb=485:4255725/681459016 ticks
+[ 1122.503145]: UKE CPU 30s: sb=486:66057/78860 bb=485:4225564/680180987 ticks
+[ 1152.874406]: UKE CPU 30s: sb=486:110039/124519 bb=485:4199738/685392702 ticks
+[ 1183.241558]: UKE CPU 30s: sb=486:70483/94647 bb=485:4272420/682844470 ticks
+
+## UKE SEL/SEL2 pid=62 (total 657, first 12 + last 20)
+[   58.849661]: UKE SEL pid=62 8:1/1/0 15:1/1/e00002bc 18:1/1/0 22:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 57:1/1/e00002c7 74:1/1/e00002c7 88:1/1/0
+[   64.006093]: UKE SEL pid=62 8:1/1/0 15:1/1/e00002bc 18:1/1/0 22:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 57:1/1/e00002c7 74:1/1/e00002c7 88:1/1/0
+[   69.107268]: UKE SEL pid=62 8:1/1/0 15:1/1/e00002bc 18:1/1/0 22:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 57:1/1/e00002c7 74:1/1/e00002c7 88:1/1/0
+[   75.021005]: UKE SEL pid=62 8:1/1/0 15:1/1/e00002bc 18:1/1/0 22:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 57:1/1/e00002c7 74:1/1/e00002c7 88:1/1/0
+[   80.193161]: UKE SEL pid=62 8:1/1/0 15:1/1/e00002bc 18:1/1/0 22:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 57:1/1/e00002c7 74:1/1/e00002c7 88:1/1/0
+[   85.304653]: UKE SEL pid=62 8:1/1/0 15:1/1/e00002bc 18:1/1/0 22:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 57:1/1/e00002c7 74:1/1/e00002c7 88:1/1/0
+[   90.363140]: UKE SEL pid=62 3:1/1/0 4:3/3/0 5:3/3/0 6:5/5/e00002d5 8:1/1/0 12:1/1/e00002c7 15:1/1/e00002bc 18:1/1/0 22:1/1/e00002c7 25:1/1/0
+[   90.363145]: UKE SEL2 pid=62 27:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 50:1/1/e00002c7 57:1/1/e00002c7 68:1/1/0 74:1/1/e00002c7 79:1/1/e00002c7 82:3/3/0 84:1/1/e00002c7
+[   90.363149]: UKE SEL2 pid=62 88:1/1/0
+[   95.419916]: UKE SEL pid=62 3:1/1/0 4:3/3/0 5:3/3/0 6:5/5/e00002d5 8:1/1/0 12:1/1/e00002c7 15:1/1/e00002bc 18:1/1/0 22:1/1/e00002c7 25:1/1/0
+[   95.419920]: UKE SEL2 pid=62 27:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 50:1/1/e00002c7 57:1/1/e00002c7 68:1/1/0 74:1/1/e00002c7 79:1/1/e00002c7 82:3/3/0 84:1/1/e00002c7
+[   95.419924]: UKE SEL2 pid=62 88:1/1/0
+[ 1193.362982]: UKE SEL2 pid=62 27:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 50:1/1/e00002c7 57:1/1/e00002c7 68:1/1/0 74:1/1/e00002c7 79:1/1/e00002c7 82:2/2/0 84:1/1/e00002c7
+[ 1193.362986]: UKE SEL2 pid=62 88:1/1/0
+[ 1198.425187]: UKE SEL pid=62 3:1/1/0 4:2/2/0 5:2/2/0 6:3/3/e00002d5 8:1/1/0 12:1/1/e00002c7 15:1/1/e00002bc 18:1/1/0 22:1/1/e00002c7 25:1/1/0
+[ 1198.425192]: UKE SEL2 pid=62 27:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 50:1/1/e00002c7 57:1/1/e00002c7 68:1/1/0 74:1/1/e00002c7 79:1/1/e00002c7 82:2/2/0 84:1/1/e00002c7
+[ 1198.425195]: UKE SEL2 pid=62 88:1/1/0
+[ 1203.482783]: UKE SEL pid=62 3:1/1/0 4:2/2/0 5:2/2/0 6:3/3/e00002d5 8:1/1/0 12:1/1/e00002c7 15:1/1/e00002bc 18:1/1/0 22:1/1/e00002c7 25:1/1/0
+[ 1203.482787]: UKE SEL2 pid=62 27:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 50:1/1/e00002c7 57:1/1/e00002c7 68:1/1/0 74:1/1/e00002c7 79:1/1/e00002c7 82:2/2/0 84:1/1/e00002c7
+[ 1203.482791]: UKE SEL2 pid=62 88:1/1/0
+[ 1208.543407]: UKE SEL pid=62 3:1/1/0 4:2/2/0 5:2/2/0 6:3/3/e00002d5 8:1/1/0 12:1/1/e00002c7 15:1/1/e00002bc 18:1/1/0 22:1/1/e00002c7 25:1/1/0
+[ 1208.543412]: UKE SEL2 pid=62 27:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 50:1/1/e00002c7 57:1/1/e00002c7 68:1/1/0 74:1/1/e00002c7 79:1/1/e00002c7 82:2/2/0 84:1/1/e00002c7
+[ 1208.543415]: UKE SEL2 pid=62 88:1/1/0
+[ 1213.603370]: UKE SEL pid=62 3:1/1/0 4:2/2/0 5:2/2/0 6:3/3/e00002d5 8:1/1/0 12:1/1/e00002c7 15:1/1/e00002bc 18:1/1/0 22:1/1/e00002c7 25:1/1/0
+[ 1213.603374]: UKE SEL2 pid=62 27:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 50:1/1/e00002c7 57:1/1/e00002c7 68:1/1/0 74:1/1/e00002c7 79:1/1/e00002c7 82:2/2/0 84:1/1/e00002c7
+[ 1213.603378]: UKE SEL2 pid=62 88:1/1/0
+[ 1218.665030]: UKE SEL pid=62 3:1/1/0 4:2/2/0 5:2/2/0 6:3/3/e00002d5 8:1/1/0 12:1/1/e00002c7 15:1/1/e00002bc 18:1/1/0 22:1/1/e00002c7 25:1/1/0
+[ 1218.665035]: UKE SEL2 pid=62 27:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 50:1/1/e00002c7 57:1/1/e00002c7 68:1/1/0 74:1/1/e00002c7 79:1/1/e00002c7 82:2/2/0 84:1/1/e00002c7
+[ 1218.665039]: UKE SEL2 pid=62 88:1/1/0
+[ 1223.726816]: UKE SEL pid=62 3:1/1/0 4:2/2/0 5:2/2/0 6:3/3/e00002d5 8:1/1/0 12:1/1/e00002c7 15:1/1/e00002bc 18:1/1/0 22:1/1/e00002c7 25:1/1/0
+[ 1223.726821]: UKE SEL2 pid=62 27:1/1/e00002c7 29:1/1/0 33:1/1/e00002c7 50:1/1/e00002c7 57:1/1/e00002c7 68:1/1/0 74:1/1/e00002c7 79:1/1/e00002c7 82:2/2/0 84:1/1/e00002c7
+[ 1223.726825]: UKE SEL2 pid=62 88:1/1/0
+
+## Process identification lines (backboardd / SpringBoard / 485 / 486 sample)
+[   54.784646]: Sandbox: no system group container path found for group "systemgroup.com.apple.icloud.findmydevice.managed"/usr/libexec/remotepairingdeviced[56] ==> temporary-sandboxSandbox: no application group container found for group "g
