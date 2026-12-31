@@ -6,7 +6,6 @@
 #endif
 #include <kern/task.h>
 #include <kern/thread.h>
-#include <kern/thread_kernel_state.h>
 #include <kern/queue.h>
 
 static inline uint64_t ukeStripKernelPtr(uint64_t v) {
