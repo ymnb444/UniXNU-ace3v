@@ -166,6 +166,7 @@ static constexpr unsigned kRequestRect0={R['rect0']},kRequestRect1={R['rect1']},
 #define NATIVE_LEGACY_SURFACE_ID 1
 #define NATIVE_LEGACY_COMPLETION_CLOCK 1
 static constexpr unsigned kLegacyDefaultSurface={D['default_surface']};
+static constexpr unsigned kLegacyClientDefaultSurface={D['default_surface']-8};
 static constexpr unsigned kLegacyDigitalState={D['digital_state']}, kLegacyHpdClients={D['hpd_clients']};
 {''.join(renames)}class IOMobileFramebufferLegacy : public IOService {{
  OSDeclareAbstractStructors(IOMobileFramebufferLegacy)
@@ -173,15 +174,28 @@ static constexpr unsigned kLegacyDigitalState={D['digital_state']}, kLegacyHpdCl
 public:
  bool installDefaultSurface(uint32_t width,uint32_t height) {{
   auto self=reinterpret_cast<unsigned char *>(this);
-  OSObject *root=nullptr,*surface=nullptr;
+  OSObject *root=nullptr,*surface=nullptr,*clientSurface=nullptr;
   memcpy(&surface,self+kLegacyDefaultSurface,sizeof(surface));
-  if(surface)return true;
+  memcpy(&clientSurface,self+kLegacyClientDefaultSurface,sizeof(clientSurface));
+  if(surface && clientSurface)return true;
   memcpy(&root,self+{D['surface_root']},sizeof(root));
   if(!root)return false;
-  surface=native_legacy_default_surface_create(root,width,height);
-  if(!surface)return false;
-  // Transfer the factory reference to the family; its stop path releases this field.
-  memcpy(self+kLegacyDefaultSurface,&surface,sizeof(surface));
+  if(!surface) {{
+   surface=native_legacy_default_surface_create(root,width,height);
+   if(!surface)return false;
+   // Transfer the factory reference to the family; its stop path releases this field.
+   memcpy(self+kLegacyDefaultSurface,&surface,sizeof(surface));
+  }}
+  if(!clientSurface) {{
+   // +0x1868 is the persistent client default surface read by default_fb_surface (slot 344
+   // via gate callback on slot 175) and the surface-port export (slot 246). The base class only
+   // releases/clears it in stop; normally the absent platform driver installs it. Keep the
+   // factory +1 reference so the original stop path's release balances it.
+   clientSurface=native_legacy_default_surface_create(root,width,height);
+   if(!clientSurface)return false;
+   memcpy(self+kLegacyClientDefaultSurface,&clientSurface,sizeof(clientSurface));
+   printf("uke-fb: client default surface %p installed at +0x1868\\n",clientSurface);
+  }}
   return true;
  }}
  bool replaceDefaultSurface(uint32_t width,uint32_t height) {{
