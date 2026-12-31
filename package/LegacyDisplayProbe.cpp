@@ -363,17 +363,15 @@ void native_legacy_gpu_fallback_observed(int status) {
 }
 __attribute__((noinline)) void native_legacy_retirement_observed(IOService *display) {
     const unsigned char *bytes=reinterpret_cast<const unsigned char *>(display);
-    uint64_t current=0,pending=0;uint32_t completed=0,presented=0,frames=0;
-    memcpy(&current,bytes+5472,8);memcpy(&pending,bytes+5480,8);
-    memcpy(&completed,bytes+5820,4);memcpy(&presented,bytes+5824,4);memcpy(&frames,bytes+252,4);
+    uint64_t current=0,pending=0;
+    memcpy(&current,bytes+0x1790,8);memcpy(&pending,bytes+0x1798,8);
     native_legacy_retired_current=current;native_legacy_retired_pending=pending;
-    native_legacy_retired_generation=completed;native_legacy_presented_generation=presented;native_legacy_retired_frames=frames;
     native_legacy_retirement_calls=native_legacy_retirement_calls+1;
     if(native_legacy_retirement_calls==1 && reinterpret_cast<uintptr_t>(display)==native_legacy_object)
         __atomic_store_n(&primaryFrameRetired,true,__ATOMIC_RELEASE);
-    if(native_legacy_retirement_calls<=4)
-        printf("UKE: retire %u generation=%u presented=%u\n",
-            native_legacy_retirement_calls,(unsigned)completed,(unsigned)presented);
+    if(native_legacy_retirement_calls<=8)
+        printf("UKE: retire %u cur=%llx head=%llx\n",
+            native_legacy_retirement_calls,(unsigned long long)current,(unsigned long long)pending);
 }
 // The display object's properties as they are now (the registration copy above predates setDisplayRefreshProperties and the rest): for the
 // UFS log. Returns the bytes written (NUL-terminated).
@@ -821,7 +819,7 @@ static void ukeHudDraw(void) {
         uint32_t y0=(maxH>boxH+16U)?(maxH-boxH-16U):0U;
         ukeHudFillRect(fb,rowPixels,maxH,0U,y0,boxW,boxH,0x00101018U);
         char hdr[UKE_HUD_COLS_MAX];
-        snprintf(hdr,sizeof(hdr),"UKE65 HUD t=%llus sc=%u w=%ux%u",(unsigned long long)s_ukeHudSec,(unsigned)sc,w,h);
+        snprintf(hdr,sizeof(hdr),"UKE67 HUD t=%llus sc=%u w=%ux%u",(unsigned long long)s_ukeHudSec,(unsigned)sc,w,h);
         ukeHudDrawText(fb,rowPixels,maxH,4U,y0+2U,sc,hdr,cols,0x00FFD060U);
         uint64_t unTot=(&unixnu_unmapped_total)?(uint64_t)unixnu_unmapped_total:0ULL;
         uint64_t unLR=(&unixnu_unmapped_last_lr)?(uint64_t)unixnu_unmapped_last_lr:0ULL;
@@ -857,20 +855,24 @@ static void ukeTaskCpuTicks(int pid,uint64_t *user,uint64_t *system) {
     }
     proc_rele(p);
 }
-extern "C" unsigned ukeProbeThreadWaits(void *task_ptr, unsigned long long *ids, unsigned long long *wes, int *wrs, unsigned maxn);
+extern "C" unsigned ukeProbeThreadWaits(void *task_ptr, unsigned long long *ids, unsigned long long *wes, int *wrs,
+    unsigned long long *upcs, unsigned long long *bts, unsigned stride, unsigned maxn);
+extern "C" void native_legacy_trace_stats(void);
 static void ukeTaskThreadsDump(int pid,const char *tag) {
     proc_t p=proc_find(pid);
     if(!p){ukeHudFmt("pid %d gone",(int)pid);return;}
     task_t t=proc_get_task_raw(p);
     if(!t){proc_rele(p);return;}
-    unsigned long long ids[32],wes[32];
+    unsigned long long ids[32],wes[32],upcs[32],bts[32*8];
     int wrs[32];
-    unsigned n=ukeProbeThreadWaits((void*)t,ids,wes,wrs,32);
+    unsigned n=ukeProbeThreadWaits((void*)t,ids,wes,wrs,upcs,bts,8,32);
     proc_rele(p);
     uint64_t we0=0,we1=0;
     int wr0=0;
     for(unsigned i=0;i<n;++i){
-        printf("UKE TH %s id=%llu we=%llx wr=%d\n",tag,ids[i],wes[i],wrs[i]);
+        const unsigned long long *k=&bts[i*8];
+        printf("UKE BT %s id=%llu we=%llx wr=%d upc=%llx k=%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx\n",
+            tag,ids[i],wes[i],wrs[i],upcs[i],k[0],k[1],k[2],k[3],k[4],k[5],k[6],k[7]);
         if(wes[i]!=0){
             if(we0==0){we0=wes[i];wr0=wrs[i];}
             else if(we1==0){we1=wes[i];}
@@ -911,7 +913,8 @@ static void ukePrefsThread(void *arg,wait_result_t) {
             ukeHudFmt("CPU30 sb %llu/%llu bb %llu/%llu",(unsigned long long)du,(unsigned long long)ds,(unsigned long long)pbu,(unsigned long long)pbs);
             lu=u;ls=s;lbu=bu;lbs=bs;
         }
-        if(tick==20U||tick==40U||tick==70U||tick==110U||tick==160U||tick==240U||tick==320U){
+        if(tick%5U==0U) native_legacy_trace_stats();
+        if(tick==20U||tick==40U||tick==70U||tick==110U||tick==160U||tick==240U||tick==320U||(tick>=60U&&tick%15U==0U)){
             if(sbPid>0) ukeTaskThreadsDump(sbPid,"sb");
             if(bbPid>0) ukeTaskThreadsDump(bbPid,"bb");
         }

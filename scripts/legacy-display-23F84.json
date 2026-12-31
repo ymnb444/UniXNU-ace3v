@@ -2332,7 +2332,7 @@
   "_native_legacy_ioav_timing_colors": "0xfffffff009a1a5ac",
   "_native_legacy_ioav_color": "0xfffffff009a18590",
   "_native_legacy_send_notification": "0xfffffff009d32b38",
-  "_native_legacy_vsync_notify": "0xfffffff009d47240",
+  "_native_legacy_vsync_notify": "0xfffffff009d4713c",
   "_native_legacy_set_refresh_properties": "0xfffffff009d4b4b0",
   "_native_legacy_surface_create": "0xfffffff009edad7c",
   "_native_legacy_surface_allocate": "0xfffffff009ec3f5c"

@@ -382,6 +382,49 @@ if 'UKE: kickSwapQueue' not in _src:
     if 'ukeDbgArt' not in _src and _ap in _src:
         _src = _src.replace(_ap, _apr, 1); print('diag pic-ascii injected', flush=True)
     _nd.write_text(_src)
+# split67: pure CPU present into GOP + persistent primary software vsync + retirement visibility.
+if 'split67 GOP scanout' not in _src:
+    _src = _nd.read_text()
+    _edits67 = [
+        (
+            '        directOn=true;\n        __atomic_store_n(&gDirectDisplay,this,__ATOMIC_RELEASE);',
+            '        uint32_t ukeOldSrc0=mdp?mdp[(panelLeftPipe+0x14)/4]:0;\n'
+            '        directOn=false;\n'
+            '        if(mdp && bootIova) flip(bootIova,bootStride);\n'
+            '        __atomic_store_n(&gDirectDisplay,this,__ATOMIC_RELEASE);\n'
+            '        printf("UKE split67 GOP scanout old_src0=%x boot_iova=%x stride=%u phys=%llx\\n",(unsigned)ukeOldSrc0,(unsigned)bootIova,(unsigned)bootStride,(unsigned long long)(bootMapping?bootMapping->getPhysicalAddress():0));'
+        ),
+        (
+            '        if(!gpuBypass && native_legacy_gpu_offer(this,memory,sourceStride,width,height,copyFormat)) {',
+            '        unsigned ukeCpuPresent=0;PE_parse_boot_argn("offline-legacy-cpu-present",&ukeCpuPresent,sizeof(ukeCpuPresent));\n'
+            '        if(!gpuBypass && ukeCpuPresent!=1 && native_legacy_gpu_offer(this,memory,sourceStride,width,height,copyFormat)) {'
+        ),
+        (
+            '        if(!vsyncTimer || vsyncArmed || !vsyncWanted())return;',
+            '        if(!vsyncTimer || vsyncArmed || (!vsyncWanted() && !primary))return;'
+        ),
+        (
+            '        if(!vsyncWanted()){native_legacy_vsync_observed(2,vsyncHz);return;}',
+            '        if(!vsyncWanted() && !primary){native_legacy_vsync_observed(2,vsyncHz);return;}'
+        ),
+        (
+            '        native_legacy_transfer_observed(kIOReturnSuccess,request,length);\n        finishTransfer(request,false,mach_absolute_time());',
+            '        native_legacy_transfer_observed(kIOReturnSuccess,request,length);\n'
+            '        {static unsigned ukeCpuDone; if(++ukeCpuDone<=10)printf("UKE CPU frame done=%u req=%p len=%llu\\n",ukeCpuDone,(const void*)request,(unsigned long long)length);}\n'
+            '        finishTransfer(request,false,mach_absolute_time());'
+        ),
+        (
+            '    void finishTransfer(const OriginalLegacySwapRequest *request,bool force=false,uint64_t confirmedTime=0) {\n',
+            '    void finishTransfer(const OriginalLegacySwapRequest *request,bool force=false,uint64_t confirmedTime=0) {\n'
+            '        {static unsigned ukeFinN; unsigned fn=++ukeFinN; if(fn<=10||(fn%30)==0)printf("UKE finishTransfer n=%u req=%p force=%d\\n",fn,(const void*)request,(int)force);}\n'
+        ),
+    ]
+    for _i, (_o, _n) in enumerate(_edits67):
+        if _src.count(_o) != 1:
+            raise SystemExit(f'split67 anchor {_i} count={_src.count(_o)} (expected 1)')
+        _src = _src.replace(_o, _n, 1)
+    _nd.write_text(_src)
+    print('split67 display CPU-present/vsync edits injected (6/6)', flush=True)
 print(run(['python3', ROOT / 'scripts/build-arm-driver.py', 'NativeLegacyDisplay'], text=True), end='')
 
 

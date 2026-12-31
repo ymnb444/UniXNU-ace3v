@@ -38,9 +38,12 @@ native_legacy_display_sample27(const char *reason)
 }
 
 namespace {
-constexpr unsigned kClients = 16, kSelectors = 101, kBudget = 160;
+constexpr unsigned kClients = 16, kSelectors = 101, kBudget = 400;
 struct ClientCounts {
     uintptr_t object;
+    IOUserClient *held;
+    uint32_t pid;
+    uint32_t lastResult[kSelectors];
     uint32_t calls[kSelectors][2];
 };
 ClientCounts clients[kClients];
@@ -50,6 +53,10 @@ bool enabled()
     // Do not cache a pre-BSD failure to parse the boot argument.
     unsigned value = 0;
     return PE_parse_boot_argn("uke-display-trace", &value, sizeof(value)) && value == 1;
+}
+uint64_t stripKernelPointer(uint64_t v)
+{
+    return (v & 0x0000ffffffffffffULL) | 0xffff000000000000ULL;
 }
 }
 
@@ -73,11 +80,12 @@ native_legacy_method_trace(IOUserClient *client, uint32_t selector,
         }
     }
     if (!counts) return;
+    if (!counts->held) { client->retain(); counts->held = client; }
+    counts->pid = (uint32_t)proc_selfpid();
+    if (phase == 1) __atomic_store_n(&counts->lastResult[selector], result, __ATOMIC_RELAXED);
     const unsigned count = __atomic_fetch_add(&counts->calls[selector][phase], 1u, __ATOMIC_RELAXED);
-    // Keep each notification type's registration: selector72 starts with
-    // types0/9, so two calls alone would hide the later vsync registration.
-    // Other selectors retain two pairs and the same global call-line cap.
-    const unsigned limit = selector == 72 ? 12 : 2;
+    // Keep each notification type's registration and enough swap submits to see past frame 4.
+    const unsigned limit = selector == 72 ? 24 : (selector == 5 ? 32 : 2);
     if (count >= limit || __atomic_fetch_add(&printed, 1u, __ATOMIC_RELAXED) >= kBudget) return;
     uint64_t input[3] = {}, output = 0;
     if (args && args->scalarInput) {
@@ -96,4 +104,71 @@ native_legacy_method_trace(IOUserClient *client, uint32_t selector,
         input[0], input[1], input[2], output);
     if (!external && phase && (selector == 3 || selector == 4 || selector == 5 || selector == 6 || selector == 72))
         native_legacy_display_sample27("method-return");
+}
+
+extern "C" void
+native_legacy_trace_stats(void)
+{
+    const auto display = reinterpret_cast<const unsigned char *>(native_legacy_object);
+    if (display) {
+        char line[512];
+        int pos = snprintf(line, sizeof(line), "UKE TL");
+        for (unsigned t = 0; t < 8; ++t) {
+            uint64_t head = 0;
+            memcpy(&head, display + 0x17c8 + t * 16, sizeof(head));
+            head = head ? stripKernelPointer(head) : 0;
+            if (head && pos < (int)sizeof(line) - 32)
+                pos += snprintf(line + pos, sizeof(line) - pos, " t%u=%llx", t, (unsigned long long)head);
+        }
+        printf("%s\n", line);
+        uint64_t vt = 0, s304 = 0, s348 = 0;
+        memcpy(&vt, reinterpret_cast<const void *>(native_legacy_object), sizeof(vt));
+        vt = stripKernelPointer(vt);
+        if (vt) {
+            memcpy(&s304, reinterpret_cast<const void *>(vt + 304 * 8), sizeof(s304));
+            memcpy(&s348, reinterpret_cast<const void *>(vt + 348 * 8), sizeof(s348));
+            s304 = s304 ? stripKernelPointer(s304) : 0;
+            s348 = s348 ? stripKernelPointer(s348) : 0;
+        }
+        printf("UKE VT fb=%p vt=%llx s304=%llx s348=%llx\n", (void *)display,
+            (unsigned long long)vt, (unsigned long long)s304, (unsigned long long)s348);
+        native_legacy_display_sample27("periodic");
+    }
+    for (auto &row : clients) {
+        if (!__atomic_load_n(&row.object, __ATOMIC_RELAXED)) continue;
+        char line[512];
+        int pos = snprintf(line, sizeof(line), "UKE SEL pid=%u", row.pid);
+        unsigned items = 0;
+        for (unsigned s = 0; s < kSelectors; ++s) {
+            uint32_t c0 = __atomic_load_n(&row.calls[s][0], __ATOMIC_RELAXED);
+            uint32_t c1 = __atomic_load_n(&row.calls[s][1], __ATOMIC_RELAXED);
+            if (!c0 && !c1) continue;
+            uint32_t r = __atomic_load_n(&row.lastResult[s], __ATOMIC_RELAXED);
+            int n = snprintf(line + pos, sizeof(line) - (size_t)pos, " %u:%u/%u/%x", s, c0, c1, r);
+            if (n < 0 || pos + n >= (int)sizeof(line) - 8) {
+                printf("%s\n", line);
+                pos = snprintf(line, sizeof(line), "UKE SEL2 pid=%u", row.pid);
+            } else pos += n;
+            if (++items % 10 == 0 && pos < (int)sizeof(line) - 40) {
+                printf("%s\n", line);
+                pos = snprintf(line, sizeof(line), "UKE SEL2 pid=%u", row.pid);
+            }
+        }
+        if (items) printf("%s\n", line);
+        auto uc = reinterpret_cast<const unsigned char *>(row.held);
+        if (uc) {
+            for (unsigned t = 0; t < 8; ++t) {
+                const unsigned char *slot = uc + 0x110 + t * 0xb0;
+                uint64_t port = 0;
+                uint32_t ref = 0;
+                uint8_t linked = 0;
+                memcpy(&port, slot, sizeof(port));
+                memcpy(&ref, slot + 0x90, sizeof(ref));
+                memcpy(&linked, slot + 0x7c, sizeof(linked));
+                if (port || linked)
+                    printf("UKE NPORT pid=%u type=%u port=%llx ref=%x linked=%u\n",
+                        row.pid, t, (unsigned long long)(port ? stripKernelPointer(port) : 0), ref, (unsigned)linked);
+            }
+        }
+    }
 }
