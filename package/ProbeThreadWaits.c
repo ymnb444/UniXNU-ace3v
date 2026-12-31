@@ -9,7 +9,12 @@
 #include <kern/queue.h>
 
 static inline uint64_t ukeStripKernelPtr(uint64_t v) {
-    return (v & 0x0000ffffffffffffULL) | 0xffff000000000000ULL;
+    __asm__ volatile("xpacd %0" : "+r"(v));
+    return v;
+}
+static inline uint64_t ukeStripCodePtr(uint64_t v) {
+    __asm__ volatile("xpaci %0" : "+r"(v));
+    return v;
 }
 
 unsigned ukeProbeThreadWaits(void *task_ptr, unsigned long long *ids, unsigned long long *wes, int *wrs,
@@ -26,21 +31,21 @@ unsigned ukeProbeThreadWaits(void *task_ptr, unsigned long long *ids, unsigned l
         upcs[n] = 0;
         for (unsigned j = 0; j < stride; ++j) bts[n * stride + j] = 0;
         arm_saved_state_t *upcb = th->machine.upcb;
-        if (upcb) upcs[n] = (unsigned long long)(upcb->ss_64.pc & 0x0000ffffffffffffULL);
+        if (upcb) upcs[n] = (unsigned long long)upcb->ss_64.pc;
         void *ksp = th->machine.kstackptr;
         if (ksp) {
             thread_kernel_state_t ks = thread_get_kernel_state(th);
             uint64_t sp = ukeStripKernelPtr((uint64_t)ks->machine.ss.sp);
             uint64_t top = ukeStripKernelPtr((uint64_t)(uintptr_t)ksp);
             uint64_t fp = ukeStripKernelPtr((uint64_t)ks->machine.ss.fp);
-            uint64_t base = (uint64_t)th->kernel_stack;
-            bts[n * stride + 0] = ukeStripKernelPtr((uint64_t)ks->machine.ss.lr);
+            uint64_t base = ukeStripKernelPtr((uint64_t)th->kernel_stack);
+            bts[n * stride + 0] = ukeStripCodePtr((uint64_t)ks->machine.ss.lr);
             /* Bound every dereference inside [max(base,sp), kstackptr): mapped kernel stack only. */
             uint64_t lo = (base && base > sp) ? base : sp;
             for (unsigned j = 1; j < stride; ++j) {
                 if (fp < lo || fp + 16 > top || fp - lo > 0x10000 || (fp & 15)) break;
                 uint64_t prev = ukeStripKernelPtr(*(const uint64_t *)(uintptr_t)fp);
-                uint64_t ret = ukeStripKernelPtr(*(const uint64_t *)(uintptr_t)(fp + 8));
+                uint64_t ret = ukeStripCodePtr(*(const uint64_t *)(uintptr_t)(fp + 8));
                 bts[n * stride + j] = ret;
                 if (prev <= fp || prev - fp > 0x4000) break;
                 fp = prev;

@@ -56,7 +56,13 @@ bool enabled()
 }
 uint64_t stripKernelPointer(uint64_t v)
 {
-    return (v & 0x0000ffffffffffffULL) | 0xffff000000000000ULL;
+    __asm__ volatile("xpacd %0" : "+r"(v));
+    return v;
+}
+uint64_t stripCodePointer(uint64_t v)
+{
+    __asm__ volatile("xpaci %0" : "+r"(v));
+    return v;
 }
 }
 
@@ -123,12 +129,20 @@ native_legacy_trace_stats(void)
         printf("%s\n", line);
         uint64_t vt = 0, s304 = 0, s348 = 0;
         memcpy(&vt, reinterpret_cast<const void *>(native_legacy_object), sizeof(vt));
-        vt = stripKernelPointer(vt);
-        if (vt) {
-            memcpy(&s304, reinterpret_cast<const void *>(vt + 304 * 8), sizeof(s304));
-            memcpy(&s348, reinterpret_cast<const void *>(vt + 348 * 8), sizeof(s348));
-            s304 = s304 ? stripKernelPointer(s304) : 0;
-            s348 = s348 ? stripKernelPointer(s348) : 0;
+        // Stock kernel authenticates vtables with autda and discriminator 0xcda1
+        // blended with the object address (e.g. completeCurrentSwap @0x9d3fe64).
+        const uint64_t objAddr = reinterpret_cast<uintptr_t>(native_legacy_object);
+        uint64_t vtAuth = vt;
+        __asm__ volatile("autda %0, %1" : "+r"(vtAuth) : "r"(objAddr | (0xcda1ULL << 48)));
+        if ((vtAuth >> 32) >= 0xfffffff0ULL && (vtAuth >> 32) <= 0xffffffffULL) {
+            vt = vtAuth;
+            uint64_t raw304 = 0, raw348 = 0;
+            memcpy(&raw304, reinterpret_cast<const void *>(vt + 304 * 8), sizeof(raw304));
+            memcpy(&raw348, reinterpret_cast<const void *>(vt + 348 * 8), sizeof(raw348));
+            s304 = raw304 ? stripCodePointer(raw304) : 0;
+            s348 = raw348 ? stripCodePointer(raw348) : 0;
+        } else {
+            vt = stripKernelPointer(vt);
         }
         printf("UKE VT fb=%p vt=%llx s304=%llx s348=%llx\n", (void *)display,
             (unsigned long long)vt, (unsigned long long)s304, (unsigned long long)s348);
