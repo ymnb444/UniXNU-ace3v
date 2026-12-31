@@ -857,6 +857,9 @@ static void ukeTaskCpuTicks(int pid,uint64_t *user,uint64_t *system) {
 }
 extern "C" unsigned ukeProbeThreadWaits(void *task_ptr, unsigned long long *ids, unsigned long long *wes, int *wrs,
     unsigned long long *upcs, unsigned long long *bts, unsigned stride, unsigned maxn);
+extern "C" unsigned ukeProbeUserStacks(void *task_ptr, unsigned long long *ids, unsigned long long *fps,
+    unsigned long long *sps, unsigned long long *pcs, unsigned long long *lrs,
+    unsigned long long *uout, unsigned ustride, unsigned maxn);
 extern "C" void native_legacy_trace_stats(void);
 static void ukeTaskThreadsDump(int pid,const char *tag) {
     proc_t p=proc_find(pid);
@@ -865,8 +868,16 @@ static void ukeTaskThreadsDump(int pid,const char *tag) {
     if(!t){proc_rele(p);return;}
     static unsigned long long ids[32],wes[32],upcs[32],bts[32*12];
     static int wrs[32];
+    static unsigned long long uids[64],ufps[64],usps[64],upcs2[64],ulrs[64],uout[64*16];
     unsigned n=ukeProbeThreadWaits((void*)t,ids,wes,wrs,upcs,bts,12,32);
+    unsigned un=ukeProbeUserStacks((void*)t,uids,ufps,usps,upcs2,ulrs,uout,16,64);
     proc_rele(p);
+    for(unsigned i=0;i<un;++i){
+        const unsigned long long *a=&uout[i*16];
+        printf("UKE UB %s id=%llu pc=%llx lr=%llx fp=%llx sp=%llx a=%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx\n",
+            tag,uids[i],upcs2[i],ulrs[i],ufps[i],usps[i],
+            a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],a[10],a[11],a[12],a[13],a[14],a[15]);
+    }
     uint64_t we0=0,we1=0;
     int wr0=0;
     for(unsigned i=0;i<n;++i){
