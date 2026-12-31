@@ -133,7 +133,9 @@ native_legacy_trace_stats(void)
         // blended with the object address (e.g. completeCurrentSwap @0x9d3fe64).
         const uint64_t objAddr = reinterpret_cast<uintptr_t>(native_legacy_object);
         uint64_t vtAuth = vt;
-        __asm__ volatile("autda %0, %1" : "+r"(vtAuth) : "r"(objAddr | (0xcda1ULL << 48)));
+        uint64_t salt = objAddr & 0x0000ffffffffffffULL;
+        __asm__ volatile("movk %0, #0xcda1, lsl #48" : "+r"(salt));
+        __asm__ volatile("autda %0, %1" : "+r"(vtAuth) : "r"(salt));
         if ((vtAuth >> 32) >= 0xfffffff0ULL && (vtAuth >> 32) <= 0xffffffffULL) {
             vt = vtAuth;
             uint64_t raw304 = 0, raw348 = 0;
