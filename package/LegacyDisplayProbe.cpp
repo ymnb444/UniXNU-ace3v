@@ -863,16 +863,16 @@ static void ukeTaskThreadsDump(int pid,const char *tag) {
     if(!p){ukeHudFmt("pid %d gone",(int)pid);return;}
     task_t t=proc_get_task_raw(p);
     if(!t){proc_rele(p);return;}
-    unsigned long long ids[32],wes[32],upcs[32],bts[32*8];
-    int wrs[32];
-    unsigned n=ukeProbeThreadWaits((void*)t,ids,wes,wrs,upcs,bts,8,32);
+    static unsigned long long ids[32],wes[32],upcs[32],bts[32*12];
+    static int wrs[32];
+    unsigned n=ukeProbeThreadWaits((void*)t,ids,wes,wrs,upcs,bts,12,32);
     proc_rele(p);
     uint64_t we0=0,we1=0;
     int wr0=0;
     for(unsigned i=0;i<n;++i){
-        const unsigned long long *k=&bts[i*8];
-        printf("UKE BT %s id=%llu we=%llx wr=%d upc=%llx k=%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx\n",
-            tag,ids[i],wes[i],wrs[i],upcs[i],k[0],k[1],k[2],k[3],k[4],k[5],k[6],k[7]);
+        const unsigned long long *k=&bts[i*12];
+        printf("UKE BT %s id=%llu we=%llx wr=%d st=%llx upc=%llx k=%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx,%llx\n",
+            tag,ids[i],wes[i],wrs[i],k[2],upcs[i],k[0],k[1],k[2],k[3],k[4],k[5],k[6],k[7],k[8],k[9],k[10],k[11]);
         if(wes[i]!=0){
             if(we0==0){we0=wes[i];wr0=wrs[i];}
             else if(we1==0){we1=wes[i];}

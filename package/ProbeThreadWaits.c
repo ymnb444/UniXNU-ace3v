@@ -21,7 +21,7 @@ unsigned ukeProbeThreadWaits(void *task_ptr, unsigned long long *ids, unsigned l
                              unsigned long long *upcs, unsigned long long *bts, unsigned stride, unsigned maxn) {
     task_t t = (task_t)task_ptr;
     unsigned n = 0;
-    if (!t || maxn == 0 || stride == 0) return 0;
+    if (!t || maxn == 0 || stride < 12) return 0;
     task_lock(t);
     thread_t th = (thread_t)queue_first(&t->threads);
     while (!queue_end(&t->threads, (queue_entry_t)th) && n < maxn) {
@@ -29,24 +29,42 @@ unsigned ukeProbeThreadWaits(void *task_ptr, unsigned long long *ids, unsigned l
         wes[n] = (unsigned long long)th->wait_event;
         wrs[n] = (int)th->wait_result;
         upcs[n] = 0;
-        for (unsigned j = 0; j < stride; ++j) bts[n * stride + j] = 0;
+        unsigned long long *out = &bts[n * stride];
+        for (unsigned j = 0; j < stride; ++j) out[j] = 0;
+
+        thread_kernel_state_t ks = thread_get_kernel_state(th);
+        if (ks) {
+            uint64_t klr = ukeStripCodePtr((uint64_t)ks->machine.ss.lr);
+            out[0] = klr;
+        }
+        out[1] = ukeStripCodePtr((uint64_t)(uintptr_t)th->continuation);
+        out[2] = (uint64_t)(unsigned)th->state;
+        out[5] = (uint64_t)(uintptr_t)th->parameter;
+
         arm_saved_state_t *upcb = th->machine.upcb;
-        if (upcb) upcs[n] = (unsigned long long)upcb->ss_64.pc;
+        if (upcb) {
+            uint64_t upc = (uint64_t)upcb->ss_64.pc;
+            uint64_t ulr = (uint64_t)upcb->ss_64.lr;
+            upcs[n] = upc;
+            out[3] = ulr & 0x0000ffffffffffffULL;
+            out[4] = (uint64_t)upcb->ss_64.x[16];
+        }
+
+        uint64_t base = ukeStripKernelPtr((uint64_t)th->kernel_stack);
         void *ksp = th->machine.kstackptr;
-        if (ksp) {
-            thread_kernel_state_t ks = thread_get_kernel_state(th);
+        if (ks && base) {
             uint64_t sp = ukeStripKernelPtr((uint64_t)ks->machine.ss.sp);
-            uint64_t top = ukeStripKernelPtr((uint64_t)(uintptr_t)ksp);
             uint64_t fp = ukeStripKernelPtr((uint64_t)ks->machine.ss.fp);
-            uint64_t base = ukeStripKernelPtr((uint64_t)th->kernel_stack);
-            bts[n * stride + 0] = ukeStripCodePtr((uint64_t)ks->machine.ss.lr);
-            /* Bound every dereference inside [max(base,sp), kstackptr): mapped kernel stack only. */
-            uint64_t lo = (base && base > sp) ? base : sp;
-            for (unsigned j = 1; j < stride; ++j) {
+            uint64_t top = ksp ? ukeStripKernelPtr((uint64_t)(uintptr_t)ksp) : (base + 0x4000);
+            if (top > base + 0x8000) top = base + 0x8000;
+            uint64_t lo = (base > sp) ? base : sp;
+            if (lo < base + 64) lo = base + 64;
+            if (lo < base + 0x100) lo = base + 0x100;
+            for (unsigned j = 6; j < stride; ++j) {
                 if (fp < lo || fp + 16 > top || fp - lo > 0x10000 || (fp & 15)) break;
                 uint64_t prev = ukeStripKernelPtr(*(const uint64_t *)(uintptr_t)fp);
                 uint64_t ret = ukeStripCodePtr(*(const uint64_t *)(uintptr_t)(fp + 8));
-                bts[n * stride + j] = ret;
+                out[j] = ret;
                 if (prev <= fp || prev - fp > 0x4000) break;
                 fp = prev;
             }
